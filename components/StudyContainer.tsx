@@ -162,6 +162,10 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
     };
 
     const remainingInQueue = queue.length - currentIndex;
+    // Progress of the current portion: real number of cards (e.g. 0/7), not the portion's maximum of 20.
+    // Grows if a forgotten card is queued again.
+    const portionDone = rated % PORTION_SIZE;
+    const portionTotal = Math.min(PORTION_SIZE, portionDone + remainingInQueue);
     const studiedTotal = stats.reviews + stats.fresh;
 
     const StatLine = () => (
@@ -256,9 +260,9 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
             )}
             <div className="mb-2 flex items-center gap-3 px-1">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                    <div className={`h-full rounded-full transition-all ${practice ? 'bg-sky-500' : 'bg-emerald-500'}`} style={{ width: `${practice ? (currentIndex / Math.max(queue.length, 1)) * 100 : ((rated % PORTION_SIZE) / PORTION_SIZE) * 100}%` }} />
+                    <div className={`h-full rounded-full transition-all ${practice ? 'bg-sky-500' : 'bg-emerald-500'}`} style={{ width: `${practice ? (currentIndex / Math.max(queue.length, 1)) * 100 : (portionDone / Math.max(portionTotal, 1)) * 100}%` }} />
                 </div>
-                <span className="text-xs font-bold text-slate-400">{practice ? `${currentIndex}/${queue.length}` : `${rated % PORTION_SIZE}/${PORTION_SIZE}`}</span>
+                <span className="text-xs font-bold text-slate-400">{practice ? `${currentIndex}/${queue.length}` : `${portionDone}/${portionTotal}`}</span>
             </div>
             <div className="min-h-0 flex-1">
                 <FlashcardView
