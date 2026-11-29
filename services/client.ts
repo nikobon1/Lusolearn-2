@@ -42,7 +42,8 @@ export async function callWithRetry<T>(fn: () => Promise<T>, retries = 3, delay 
                 err.message.includes('exhausted')
             ));
 
-        if (retries > 0 && isRateLimit) {
+        // A spend cap won't lift in a few seconds — don't retry
+        if (retries > 0 && isRateLimit && !isSpendCapError(error)) {
             logger.warn(`Rate limit hit (429). Retrying in ${delay}ms... (${retries} left)`);
             await new Promise(resolve => setTimeout(resolve, delay));
             return callWithRetry(fn, retries - 1, delay * 2);
@@ -52,19 +53,28 @@ export async function callWithRetry<T>(fn: () => Promise<T>, retries = 3, delay 
 }
 
 
+/** The project's monthly spend cap (set in AI Studio → Spend) is reached — not the credit balance. */
+export const isSpendCapError = (error: unknown): boolean => {
+    const msg = ((error as { message?: string })?.message || '').toLowerCase();
+    return msg.includes('spending cap') || msg.includes('spend cap') || msg.includes('spend-cap');
+};
+
 /** True when the AI service is unavailable for account reasons (billing, credits, key) — retrying won't help. */
 export const isAiAccountError = (error: unknown): boolean => {
     const err = error as { status?: number; message?: string };
     const msg = (err?.message || '').toLowerCase();
     return err?.status === 401 || err?.status === 402 || err?.status === 403 ||
         msg.includes('prepayment credits') || msg.includes('billing') || msg.includes('api key not valid') ||
-        msg.includes('permission_denied');
+        msg.includes('permission_denied') || isSpendCapError(error);
 };
 
 /** Human-readable Russian explanation of an AI request failure. */
 export const describeAiError = (error: unknown, fallback = 'Не удалось выполнить запрос к ИИ. Попробуйте ещё раз.'): string => {
     const err = error as { status?: number; message?: string };
     const msg = (err?.message || '').toLowerCase();
+    if (isSpendCapError(error)) {
+        return 'Достигнут месячный лимит расходов на Gemini, который задан в настройках проекта (это не баланс). Поднимите лимит в AI Studio: ai.studio/spend.';
+    }
     if (err?.status === 402 || msg.includes('prepayment credits')) {
         return 'Закончился предоплаченный баланс Gemini. Пополните его в AI Studio (ai.studio/projects → Billing).';
     }
