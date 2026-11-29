@@ -5,7 +5,8 @@ import { MODELS, thinkingFor } from './models.js';
  * so cards are generated the same way everywhere.
  */
 
-export const CARD_DETAILS_MODEL = MODELS.text;
+// Flash-Lite: same quality for card text in tests (fazer, a fatura, o puto…), ~3× cheaper and ~3× faster
+export const CARD_DETAILS_MODEL = MODELS.textLite;
 
 export const buildCardDetailsRequest = (word: string, meaning?: string) => {
     const verbFormsSchema = {

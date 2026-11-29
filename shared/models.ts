@@ -4,9 +4,9 @@
  * Mutable object on purpose: test scripts can try other models.
  */
 export const MODELS = {
-    /** Quality-sensitive text: card details, stories, dialogues, video lessons (replaces gemini-2.5-flash, retired 2026-12-01) */
+    /** Quality-sensitive text: word extraction from text/photos, stories, dialogues, video lessons (replaces gemini-2.5-flash, retired 2026-12-01) */
     text: 'gemini-3.8-flash',
-    /** Simple text: translations, sorting — fast and cheap */
+    /** Card details (examples, grammar, conjugation), translations, sorting — fast and cheap */
     textLite: 'gemini-3.5-flash-lite',
     /** Speech recognition fallback (audio → text). Not flash-lite: it "corrects" the learner's mistakes */
     transcribe: 'gemini-3.8-flash',
