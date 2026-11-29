@@ -183,9 +183,9 @@ export const enrichCardPatterns = async (originalTerm: string, examples: Example
     target - это португальское слово/фраза из предложения.
     explanation - объяснение грамматического правила НА РУССКОМ.`;
     const response = await callWithRetry(() => generateContent({
-        model: MODELS.textLite,
+        model: MODELS.text,
         contents: { parts: [{ text: `${prompt}\n${JSON.stringify(examples)}` }] } as any,
-        config: { responseMimeType: "application/json", responseSchema: schema, ...thinkingFor(MODELS.textLite) }
+        config: { responseMimeType: "application/json", responseSchema: schema, ...thinkingFor(MODELS.text) }
     }));
 
     const text = response.text;
