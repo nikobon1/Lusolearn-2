@@ -11,7 +11,7 @@ import { PlanSettings, PlanSummary } from '../domain/dailyPlan';
 import { Session } from '@supabase/supabase-js';
 import { Flashcard, UserProfile, Folder, ViewState } from '../types';
 import { suggestSmartSorting, SmartSortSuggestion } from '../services/geminiService';
-import { regenerateMissingImages } from '../services';
+import { findCardsNeedingImages, regenerateMissingImages } from '../services/images';
 import { simpleHash } from '../lib/hash';
 import { notifyError, notifyInfo, notifySuccess } from '../lib/notifications';
 import { createFolderRecord, deleteFolderRecord } from '../services/repositories/foldersRepository';
@@ -398,35 +398,39 @@ const DashboardView: React.FC<DashboardProps> = ({
         setSelectedSortItems(newSet);
     };
 
-    // Image Regeneration Handler
+    // Pictures: find cards whose picture is missing or broken, then restore them
+    const [imagesToFix, setImagesToFix] = useState<Flashcard[]>([]);
     const handleRegenerateImages = async () => {
-        const cardsWithoutImages = cards.filter(c => !c.imageUrl || c.imageUrl === '');
-        if (cardsWithoutImages.length === 0) {
-            notifyInfo('Все карточки уже имеют изображения.');
-            return;
+        setIsRegeneratingImages(true);
+        try {
+            const broken = await findCardsNeedingImages(cards, (done, total) => setRegenerationProgress({ current: done, total, word: 'проверка' }));
+            if (broken.length === 0) {
+                notifyInfo('У всех карточек картинки на месте.');
+                return;
+            }
+            setImagesToFix(broken);
+            setShowImageRegenConfirm(true);
+        } finally {
+            setIsRegeneratingImages(false);
+            setRegenerationProgress({ current: 0, total: 0, word: '' });
         }
-
-        setShowImageRegenConfirm(true);
     };
 
     const startRegenerateImages = async () => {
         setShowImageRegenConfirm(false);
-
         setIsRegeneratingImages(true);
         try {
-            await regenerateMissingImages(
-                cards,
+            const fixed = await regenerateMissingImages(
+                imagesToFix,
                 (current, total, word) => setRegenerationProgress({ current, total, word }),
                 (cardId, imageUrl) => {
-                    setCards(prev => prev.map(c =>
-                        c.id === cardId ? { ...c, imageUrl } : c
-                    ));
+                    setCards(prev => prev.map(c => (c.id === cardId ? { ...c, imageUrl } : c)));
                 }
             );
-            notifySuccess('Изображения сгенерированы.');
+            notifySuccess(`Картинки восстановлены: ${fixed} из ${imagesToFix.length}`);
         } catch (error) {
             console.error("Regeneration error:", error);
-            notifyError('Ошибка при генерации изображений.');
+            notifyError('Ошибка при восстановлении картинок.');
         } finally {
             setIsRegeneratingImages(false);
             setRegenerationProgress({ current: 0, total: 0, word: '' });
@@ -543,7 +547,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                                         onClick={handleRegenerateImages}
                                         disabled={isRegeneratingImages}
                                         className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-colors bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 hover:bg-purple-100 border border-purple-200 disabled:opacity-50"
-                                        title="Сгенерировать недостающие изображения"
+                                        title="Найти и восстановить недостающие или неработающие картинки"
                                     >
                                         {isRegeneratingImages ? (
                                             <>
@@ -553,7 +557,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                                         ) : (
                                             <>
                                                 <SparklesIcon className="w-3 h-3" />
-                                                <span>🖼️</span>
+                                                <span>🖼️ Картинки</span>
                                             </>
                                         )}
                                     </button>
@@ -690,10 +694,12 @@ const DashboardView: React.FC<DashboardProps> = ({
             {showImageRegenConfirm && (
                 <div className="absolute inset-0 z-[85] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl">
-                        <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-4">Сгенерировать изображения?</h3>
-                        <p className="text-sm text-slate-500 mb-6">Будут обработаны карточки без изображения.</p>
+                        <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-2">Восстановить картинки?</h3>
+                        <p className="text-sm text-slate-500 mb-2">Без картинки или с неработающей ссылкой: <b>{imagesToFix.length}</b> {imagesToFix.length === 1 ? 'карточка' : imagesToFix.length < 5 ? 'карточки' : 'карточек'}.</p>
+                        <p className="text-xs text-slate-400 mb-1">{imagesToFix.slice(0, 8).map(c => c.originalTerm).join(', ')}{imagesToFix.length > 8 ? '…' : ''}</p>
+                        <p className="text-xs text-slate-400 mb-6">Сначала берём готовые картинки из общей базы (бесплатно), остальные генерируем — около $0,04 и 10 секунд за картинку.</p>
                         <div className="space-y-3">
-                            <button onClick={startRegenerateImages} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl">Начать</button>
+                            <button onClick={startRegenerateImages} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl">Восстановить</button>
                             <button onClick={() => setShowImageRegenConfirm(false)} className="w-full py-3 bg-white border-2 border-slate-200 font-bold rounded-xl">Отмена</button>
                         </div>
                     </div>

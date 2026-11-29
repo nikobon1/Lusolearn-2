@@ -22,17 +22,21 @@ interface Props {
     isPlaying: boolean;
 }
 
-const CardImage: React.FC<{ card: Flashcard; compact?: boolean }> = ({ card, compact }) => (
-    <div className={`${compact ? 'h-[32%] [@media(max-height:620px)]:hidden' : 'h-[45%]'} relative overflow-hidden bg-slate-100 dark:bg-slate-900 flex-shrink-0`}>
-        {card.imageUrl ? (
-            <img src={card.imageUrl} alt="" className="w-full h-full object-cover" />
-        ) : (
-            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-50 to-teal-100 dark:from-emerald-900/20 dark:to-teal-900/20">
-                <BrainIcon className="w-20 h-20 text-emerald-200 dark:text-emerald-800" />
-            </div>
-        )}
-    </div>
-);
+const CardImage: React.FC<{ card: Flashcard; compact?: boolean }> = ({ card, compact }) => {
+    // A broken link (deleted file, old storage) falls back to the placeholder instead of an empty box
+    const [failed, setFailed] = React.useState(false);
+    return (
+        <div className={`${compact ? 'h-[32%] [@media(max-height:620px)]:hidden' : 'h-[45%]'} relative overflow-hidden bg-slate-100 dark:bg-slate-900 flex-shrink-0`}>
+            {card.imageUrl && !failed ? (
+                <img src={card.imageUrl} alt="" onError={() => setFailed(true)} className="w-full h-full object-cover" />
+            ) : (
+                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-50 to-teal-100 dark:from-emerald-900/20 dark:to-teal-900/20">
+                    <BrainIcon className="w-20 h-20 text-emerald-200 dark:text-emerald-800" />
+                </div>
+            )}
+        </div>
+    );
+};
 
 const ExerciseLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">{children}</p>

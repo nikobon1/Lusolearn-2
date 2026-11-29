@@ -51,6 +51,7 @@ interface Props {
 
 const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUpdate }) => {
     const [isFlipped, setIsFlipped] = useState(false);
+    const [imageFailed, setImageFailed] = useState(false);
     /**
      * Flip animation: the card turns edge-on (out), the side is swapped,
      * then it turns back from the other edge (in). ~300 ms in total.
@@ -139,6 +140,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
     // Reset state when card changes
     useEffect(() => {
         setIsFlipped(false);
+        setImageFailed(false);
         setAnswerResult(null);
         setSelectedPattern(null);
         setSelectedPatternExplanation('');
@@ -365,6 +367,10 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
 
                         {/* Scrollable Content */}
                         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                            {/* Picture: the front of gap-fill / production exercises doesn't show it */}
+                            {card.imageUrl && exercise.type !== 'recognition' && !imageFailed && (
+                                <img src={card.imageUrl} alt="" onError={() => setImageFailed(true)} className="h-40 w-full rounded-2xl object-cover" />
+                            )}
 
                             {answerResult && (
                                 <div className={`p-4 rounded-2xl border ${answerResult.verdict === 'correct' ? 'bg-emerald-50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800' : answerResult.verdict === 'almost' ? 'bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800' : 'bg-rose-50 border-rose-200 dark:bg-rose-900/20 dark:border-rose-800'}`}>
