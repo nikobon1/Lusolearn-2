@@ -458,7 +458,7 @@ export default function App() {
 
             {view === ViewState.Phrases && (
                 <Suspense fallback={<ScreenFallback />}>
-                    <PhrasesView key={quick?.view === ViewState.Phrases ? quick.key : 'free'} cards={cards} userId={session?.user.id} onCardsCreated={addCards} ensureFolder={ensureFolder}
+                    <PhrasesView key={quick?.view === ViewState.Phrases ? quick.key : 'free'} cards={cards} userId={session?.user.id} level={plan.settings.level} onCardsCreated={addCards} ensureFolder={ensureFolder}
                         practice={practiceLog} quickStart={quick?.view === ViewState.Phrases && quick.situation ? { situation: quick.situation, count: quick.count } : null} onQuickDone={backToRoute} />
                 </Suspense>
             )}

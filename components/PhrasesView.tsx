@@ -1,12 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Difficulty, Flashcard } from '../types';
 import {
-    PhraseDrillItem, PhraseStats, PhraseTemplate, PhraseVerdict as Verdict, SITUATIONS, Situation, TEMPLATES, buildPhraseDrill, checkSentenceDetailed, templatesBySituation,
+    PhraseDrillItem, PhraseStats, PhraseTemplate, PhraseVerdict as Verdict, SITUATIONS, Situation, SituationInfo, TEMPLATES, buildPhraseDrill, checkSentenceDetailed, templatesBySituation,
 } from '../domain/phraseTemplates';
 import { loadAudio, playAudio } from '../services/geminiService';
+import { generatePhraseTemplates } from '../services/phrases';
+import { describeAiError } from '../services/client';
 import { notifyError, notifySuccess } from '../lib/notifications';
-import { CheckCircleIcon, LoaderIcon, PlusIcon, VolumeIcon, XIcon } from './Icons';
+import { CheckCircleIcon, LoaderIcon, PlusIcon, SparklesIcon, VolumeIcon, XIcon } from './Icons';
 import type { PracticeLog } from '../hooks/usePracticeLog';
+import { useCustomPhrases } from '../hooks/useCustomPhrases';
+import type { CefrLevel } from '../domain/reviewExercise';
 
 interface Props {
     cards: Flashcard[];
@@ -17,7 +21,19 @@ interface Props {
     /** Started from «Занятие на сегодня»: a short drill in this situation, then back to the route */
     quickStart?: { situation: Situation; count: number } | null;
     onQuickDone?: () => void;
+    level?: CefrLevel;
 }
+
+/** AI-made templates waiting for the learner to keep or drop them. */
+interface Draft {
+    /** New own situation (with its name) or more templates for an existing one */
+    mode: 'new' | 'more';
+    situation: SituationInfo & { request: string };
+    templates: Omit<PhraseTemplate, 'id' | 'situation'>[];
+    keep: Set<number>;
+}
+
+const EXAMPLE_REQUESTS = ['Снимаю квартиру: разговор с хозяином', 'Ветеринар: записать собаку', 'Парикмахерская', 'Автосервис: машина не заводится', 'Школа ребёнка: разговор с учителем'];
 
 const FOLDER = 'Фразы-шаблоны';
 const TAG = 'шаблон';
@@ -43,7 +59,7 @@ const SayButton: React.FC<{ text: string }> = ({ text }) => {
     );
 };
 
-const TemplateCard: React.FC<{ t: PhraseTemplate; inCards: boolean; open: boolean; onToggle: () => void }> = ({ t, inCards, open, onToggle }) => (
+const TemplateCard: React.FC<{ t: PhraseTemplate; inCards: boolean; open: boolean; onToggle: () => void; onRemove?: () => void }> = ({ t, inCards, open, onToggle, onRemove }) => (
     <li className="rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
         <button onClick={onToggle} className="flex w-full items-start justify-between gap-3 p-4 text-left">
             <span>
@@ -66,12 +82,26 @@ const TemplateCard: React.FC<{ t: PhraseTemplate; inCards: boolean; open: boolea
                         </li>
                     ))}
                 </ul>
+                {onRemove && (
+                    <button onClick={onRemove} className="text-xs font-bold text-slate-400 hover:text-rose-500">Удалить этот шаблон</button>
+                )}
             </div>
         )}
     </li>
 );
 
-const PhrasesView: React.FC<Props> = ({ cards, onCardsCreated, ensureFolder, practice, quickStart, onQuickDone }) => {
+const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFolder, practice, quickStart, onQuickDone, level }) => {
+    const custom = useCustomPhrases(userId);
+    const allTemplates = useMemo(() => [...TEMPLATES, ...custom.templates], [custom.templates]);
+    const allSituations: SituationInfo[] = useMemo(() => [...SITUATIONS, ...custom.situations], [custom.situations]);
+    const customIds = useMemo(() => new Set(custom.templates.map(t => t.id)), [custom.templates]);
+    const situationLabel = (id: Situation) => allSituations.find(s => s.id === id)?.label || 'Свои фразы';
+
+    // Generation: own situation or more templates
+    const [askOpen, setAskOpen] = useState(false);
+    const [request, setRequest] = useState('');
+    const [generating, setGenerating] = useState(false);
+    const [draft, setDraft] = useState<Draft | null>(null);
     const [phase, setPhase] = useState<'browse' | 'drill' | 'summary'>('browse');
     const [situations, setSituations] = useState<Set<Situation>>(new Set(['cafe']));
     const [openId, setOpenId] = useState<string | null>(null);
@@ -88,7 +118,7 @@ const PhrasesView: React.FC<Props> = ({ cards, onCardsCreated, ensureFolder, pra
     const checkedAt = useRef(0);
 
     const cardTerms = useMemo(() => new Set(cards.map(c => c.originalTerm.trim())), [cards]);
-    const visible = TEMPLATES.filter(t => situations.has(t.situation));
+    const visible = allTemplates.filter(t => situations.has(t.situation));
     const toAdd = visible.filter(t => !cardTerms.has(t.pt));
 
     const toggleSituation = (s: Situation) => setSituations(prev => {
@@ -107,7 +137,7 @@ const PhrasesView: React.FC<Props> = ({ cards, onCardsCreated, ensureFolder, pra
             const newCards: Flashcard[] = toAdd.map((t, i) => ({
                 id: self.crypto.randomUUID(),
                 folderIds: [folderId],
-                tags: [TAG, SITUATIONS.find(s => s.id === t.situation)!.label],
+                tags: [TAG, situationLabel(t.situation)],
                 originalTerm: t.pt,
                 translation: t.ru,
                 definition: t.note,
@@ -131,7 +161,7 @@ const PhrasesView: React.FC<Props> = ({ cards, onCardsCreated, ensureFolder, pra
     const readStats = (): PhraseStats => practice.stats('phrase');
 
     const start = (items?: PhraseDrillItem[], only?: { situations: Situation[]; count: number }) => {
-        setQueue(items ?? buildPhraseDrill(only?.situations ?? [...situations], only?.count ?? count, readStats()));
+        setQueue(items ?? buildPhraseDrill(only?.situations ?? [...situations], only?.count ?? count, readStats(), Math.random, allTemplates));
         setIndex(0);
         setResults([]);
         setValue('');
@@ -141,6 +171,65 @@ const PhrasesView: React.FC<Props> = ({ cards, onCardsCreated, ensureFolder, pra
     };
 
     const current = queue[index];
+
+    /** Own situation from the learner's description. */
+    const generateNew = async (text: string) => {
+        const req = text.trim();
+        if (!req || generating) return;
+        setGenerating(true);
+        try {
+            const set = await generatePhraseTemplates({ situation: req, level });
+            setDraft({ mode: 'new', situation: { id: `u-${self.crypto.randomUUID().slice(0, 8)}`, label: set.label, emoji: set.emoji, request: req }, templates: set.templates, keep: new Set(set.templates.map((_, i) => i)) });
+            setAskOpen(false);
+        } catch (error) {
+            notifyError(describeAiError(error, 'Не получилось составить шаблоны. Попробуйте описать ситуацию иначе.'));
+        } finally {
+            setGenerating(false);
+        }
+    };
+
+    /** More templates for the chosen situation (built-in or own). */
+    const generateMore = async (sit: SituationInfo, extraFor?: Draft) => {
+        if (generating) return;
+        setGenerating(true);
+        try {
+            const own = custom.situations.find(c => c.id === sit.id);
+            const existing = [...templatesBySituation(sit.id, allTemplates).map(t => t.pt), ...(extraFor?.templates.map(t => t.pt) || [])];
+            const set = await generatePhraseTemplates({ situation: own?.request || sit.label, existing, count: 5, level });
+            if (extraFor) {
+                // "Ещё варианты" inside the preview: append to the draft
+                const start = extraFor.templates.length;
+                setDraft({ ...extraFor, templates: [...extraFor.templates, ...set.templates], keep: new Set([...extraFor.keep, ...set.templates.map((_, i) => start + i)]) });
+            } else {
+                setDraft({ mode: 'more', situation: { ...sit, request: own?.request || sit.label }, templates: set.templates, keep: new Set(set.templates.map((_, i) => i)) });
+            }
+        } catch (error) {
+            notifyError(describeAiError(error, 'Не получилось составить новые шаблоны. Попробуйте ещё раз.'));
+        } finally {
+            setGenerating(false);
+        }
+    };
+
+    const saveDraft = () => {
+        if (!draft) return;
+        const kept = draft.templates.filter((_, i) => draft.keep.has(i));
+        if (kept.length === 0) { setDraft(null); return; }
+        const sitId = draft.situation.id;
+        const made: PhraseTemplate[] = kept.map(t => ({ ...t, id: `c-${self.crypto.randomUUID().slice(0, 8)}`, situation: sitId }));
+        if (draft.mode === 'new') {
+            custom.addSituation({ id: sitId, label: draft.situation.label, emoji: draft.situation.emoji, request: draft.situation.request, createdAt: Date.now() }, made);
+        } else {
+            custom.addTemplates(made);
+        }
+        setSituations(new Set([sitId]));
+        setDraft(null);
+        notifySuccess(draft.mode === 'new' ? `Ситуация «${draft.situation.label}»: ${made.length} шаблонов` : `Добавлено шаблонов: ${made.length}`);
+    };
+
+    const removeOwnSituation = (id: Situation) => {
+        custom.removeSituation(id);
+        setSituations(new Set(['cafe']));
+    };
 
     // Quick start from the daily route
     const quickStarted = useRef(false);
@@ -306,12 +395,16 @@ const PhrasesView: React.FC<Props> = ({ cards, onCardsCreated, ensureFolder, pra
                 </header>
 
                 <div className="flex flex-wrap gap-1.5">
-                    {SITUATIONS.map(s => (
+                    {allSituations.map(s => (
                         <button key={s.id} onClick={() => toggleSituation(s.id)}
                             className={`rounded-full px-3 py-1.5 text-sm font-bold transition-colors ${situations.has(s.id) ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300'}`}>
-                            {s.emoji} {s.label} <span className="opacity-70">· {templatesBySituation(s.id).length}</span>
+                            {s.emoji} {s.label} <span className="opacity-70">· {templatesBySituation(s.id, allTemplates).length}</span>
                         </button>
                     ))}
+                    <button onClick={() => setAskOpen(true)}
+                        className="rounded-full border-2 border-dashed border-emerald-400 px-3 py-1 text-sm font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/20">
+                        ＋ Своя ситуация
+                    </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-900/20">
@@ -324,9 +417,26 @@ const PhrasesView: React.FC<Props> = ({ cards, onCardsCreated, ensureFolder, pra
 
                 <ul className="space-y-2">
                     {visible.map(t => (
-                        <TemplateCard key={t.id} t={t} inCards={cardTerms.has(t.pt)} open={openId === t.id} onToggle={() => setOpenId(openId === t.id ? null : t.id)} />
+                        <TemplateCard key={t.id} t={t} inCards={cardTerms.has(t.pt)} open={openId === t.id} onToggle={() => setOpenId(openId === t.id ? null : t.id)}
+                            onRemove={customIds.has(t.id) ? () => custom.removeTemplate(t.id) : undefined} />
                     ))}
                 </ul>
+
+                <div className="space-y-2">
+                    {allSituations.filter(x => situations.has(x.id)).map(sit => {
+                        const own = custom.situations.some(c => c.id === sit.id);
+                        return (
+                            <div key={sit.id} className="flex flex-wrap items-center gap-2">
+                                <button onClick={() => generateMore(sit)} disabled={generating}
+                                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-50 py-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:bg-indigo-900/20 dark:text-indigo-300">
+                                    {generating ? <LoaderIcon className="h-4 w-4 animate-spin" /> : <SparklesIcon className="h-4 w-4" />}
+                                    {generating ? 'Составляю шаблоны…' : `Ещё шаблоны · ${sit.emoji} ${sit.label}`}
+                                </button>
+                                {own && <button onClick={() => removeOwnSituation(sit.id)} className="px-2 text-xs font-bold text-slate-400 hover:text-rose-500">Удалить ситуацию</button>}
+                            </div>
+                        );
+                    })}
+                </div>
 
                 <button onClick={addToCards} disabled={toAdd.length === 0 || adding}
                     className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-emerald-600 py-3 font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 dark:text-emerald-300 dark:hover:bg-emerald-900/20">
@@ -335,6 +445,78 @@ const PhrasesView: React.FC<Props> = ({ cards, onCardsCreated, ensureFolder, pra
                 </button>
                 <p className="text-center text-xs text-slate-400">Шаблоны попадут в папку «{FOLDER}» и будут повторяться в дневном плане.</p>
             </div>
+
+            {askOpen && (
+                <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => !generating && setAskOpen(false)}>
+                    <div className="w-full max-w-md space-y-3 rounded-3xl bg-white p-5 shadow-2xl dark:bg-slate-800" onClick={e => e.stopPropagation()}>
+                        <h3 className="text-lg font-bold text-slate-800 dark:text-white">Своя ситуация</h3>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">Опишите своими словами, где нужны фразы. ИИ составит 5–6 шаблонов на европейском португальском — вы выберете, какие оставить.</p>
+                        <textarea value={request} onChange={e => setRequest(e.target.value)} rows={3} maxLength={300} autoFocus
+                            placeholder="Например: снимаю квартиру, разговор с хозяином"
+                            className="w-full resize-none rounded-2xl border-2 border-slate-200 bg-white px-3 py-2 text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" />
+                        <div className="flex flex-wrap gap-1.5">
+                            {EXAMPLE_REQUESTS.map(r => (
+                                <button key={r} onClick={() => setRequest(r)} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">{r}</button>
+                            ))}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                            <button onClick={() => setAskOpen(false)} disabled={generating} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">Отмена</button>
+                            <button onClick={() => generateNew(request)} disabled={!request.trim() || generating}
+                                className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700 disabled:opacity-40">
+                                {generating ? <><LoaderIcon className="h-4 w-4 animate-spin" /> ~10 с…</> : 'Составить'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {draft && (
+                <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/40 p-3 backdrop-blur-sm sm:items-center">
+                    <div className="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-3xl bg-white shadow-2xl dark:bg-slate-800">
+                        <div className="border-b border-slate-100 p-5 pb-3 dark:border-slate-700">
+                            <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">{draft.mode === 'new' ? 'Новая ситуация' : 'Новые шаблоны'}</p>
+                            <h3 className="text-lg font-bold text-slate-800 dark:text-white">{draft.situation.emoji} {draft.situation.label}</h3>
+                            <p className="text-xs text-slate-400">Снимите галочку с тех, что не нужны. Нажмите на шаблон, чтобы увидеть примеры.</p>
+                        </div>
+                        <ul className="flex-1 space-y-2 overflow-y-auto p-4">
+                            {draft.templates.map((t, i) => {
+                                const on = draft.keep.has(i);
+                                return (
+                                    <li key={i} className={`rounded-2xl border p-3 transition-colors ${on ? 'border-emerald-300 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-900/10' : 'border-slate-200 opacity-60 dark:border-slate-700'}`}>
+                                        <label className="flex cursor-pointer items-start gap-3">
+                                            <input type="checkbox" checked={on} className="mt-1.5 h-4 w-4 accent-emerald-600"
+                                                onChange={() => setDraft(d => { if (!d) return d; const keep = new Set(d.keep); if (keep.has(i)) keep.delete(i); else keep.add(i); return { ...d, keep }; })} />
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block font-serif text-lg font-bold text-slate-800 dark:text-white">{t.pt}</span>
+                                                <span className="block text-sm text-slate-500 dark:text-slate-400">{t.ru}</span>
+                                            </span>
+                                        </label>
+                                        <details className="mt-2 pl-7">
+                                            <summary className="cursor-pointer text-xs font-bold text-slate-400">Примеры · {t.examples.length}</summary>
+                                            <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">💡 {t.note}</p>
+                                            <ul className="mt-1 space-y-1">
+                                                {t.examples.map((ex, j) => (
+                                                    <li key={j} className="text-sm"><span className="font-serif text-slate-800 dark:text-slate-100">{ex.pt}</span> <span className="text-xs text-slate-500">— {ex.ru}</span></li>
+                                                ))}
+                                            </ul>
+                                        </details>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-4 dark:border-slate-700">
+                            <button onClick={() => generateMore(draft.situation, draft)} disabled={generating}
+                                className="flex items-center justify-center gap-2 rounded-2xl bg-indigo-50 py-3 text-sm font-bold text-indigo-700 disabled:opacity-50 dark:bg-indigo-900/20 dark:text-indigo-300">
+                                {generating ? <LoaderIcon className="h-4 w-4 animate-spin" /> : <SparklesIcon className="h-4 w-4" />} Ещё варианты
+                            </button>
+                            <button onClick={saveDraft} disabled={generating} className="rounded-2xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-40">
+                                {draft.keep.size ? `Сохранить · ${draft.keep.size}` : 'Закрыть'}
+                            </button>
+                            <button onClick={() => setDraft(null)} disabled={generating} className="col-span-2 py-1 text-xs font-bold text-slate-400 hover:text-slate-600">Отмена — ничего не сохранять</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
