@@ -166,9 +166,12 @@ export default function App() {
 
     // Free practice: any set of cards, nothing is saved
     const [practiceMode, setPracticeMode] = useState(false);
+    // A card tapped in the list opens as a card (word and picture, tap to flip), not as an exercise
+    const [singleCardView, setSingleCardView] = useState(false);
 
     const openStudy = (queue: Flashcard[], practice = false) => {
         setPracticeMode(practice);
+        setSingleCardView(false);
         setStudyQueue(queue);
         setStudySessionKey(k => k + 1);
         setView(ViewState.Study);
@@ -198,6 +201,7 @@ export default function App() {
 
     const handleStartStudy = (mode: 'srs' | 'frequency', filters: Set<string>) => {
         if (mode === 'srs') return startPlanSession();
+        setSingleCardView(false);
         startFilteredStudy(mode, filters);
         setPracticeMode(false);
         setStudySessionKey(k => k + 1);
@@ -205,6 +209,7 @@ export default function App() {
 
     const handleStudySingleCard = (id: string) => {
         studySingleCardRaw(id);
+        setSingleCardView(true);
         setPracticeMode(false);
         setStudySessionKey(k => k + 1);
     };
@@ -396,6 +401,7 @@ export default function App() {
                             getExtraCards={plan.getExtraQueue}
                             level={plan.settings.level}
                             practice={practiceMode}
+                            showCardFirst={singleCardView}
                             userId={session?.user.id}
                         />
                     </Suspense>
