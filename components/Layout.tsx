@@ -4,6 +4,7 @@ import {
     HomeIcon, PlusIcon, BookIcon, TrophyIcon,
     FireIcon, SunIcon, MoonIcon, XIcon, BrainIcon, SettingsIcon, TargetIcon, VolumeIcon, GridIcon, MicIcon
 } from './Icons';
+import { useInstallPrompt } from '../hooks/useInstallPrompt';
 
 interface LayoutProps {
     children: React.ReactNode;
@@ -22,6 +23,14 @@ const Layout: React.FC<LayoutProps> = ({
     children, view, setView, user, theme, toggleTheme, onLogout, onOpenStudy, dueCount, onShowHelp
 }) => {
     const [showMobileMenu, setShowMobileMenu] = useState(false);
+    const { canPrompt, iosHint, install } = useInstallPrompt();
+    const [showIosHint, setShowIosHint] = useState(false);
+    const handleInstall = () => {
+        setShowMobileMenu(false);
+        if (canPrompt) void install();
+        else setShowIosHint(true);
+    };
+    const installButton = (canPrompt || iosHint);
     // Typing on a phone: the keyboard takes half the screen — hide the bottom bar to keep the task visible
     const [typing, setTyping] = useState(false);
     useEffect(() => {
@@ -97,6 +106,11 @@ const Layout: React.FC<LayoutProps> = ({
                     </button>
 
                     <div className="mt-auto space-y-2 border-t border-slate-100 pt-4 dark:border-slate-700">
+                        {installButton && (
+                            <button onClick={handleInstall} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-emerald-600 transition-all hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20">
+                                <span className="w-5 text-center">📲</span> Установить приложение
+                            </button>
+                        )}
                         <button onClick={onShowHelp} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-500 transition-all hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700">
                             <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-current text-[11px] font-bold">?</span> Как это работает
                         </button>
@@ -161,6 +175,12 @@ const Layout: React.FC<LayoutProps> = ({
                 {showMobileMenu && (
                     <div className="fixed inset-0 z-[60] bg-slate-950/35 backdrop-blur-sm md:hidden" onClick={() => setShowMobileMenu(false)}>
                         <div className="absolute inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] mx-auto max-w-md rounded-[28px] border border-slate-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-800" onClick={(e) => e.stopPropagation()}>
+                            {installButton && (
+                                <button onClick={handleInstall} className="mb-1 flex w-full items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-left text-emerald-700 transition-colors dark:bg-emerald-900/30 dark:text-emerald-300">
+                                    <span className="w-5 text-center">📲</span>
+                                    <span className="font-bold">Установить приложение</span>
+                                </button>
+                            )}
                             <button onClick={() => handleViewChange(ViewState.Dialogues)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
                                 <MicIcon className="h-5 w-5" />
                                 <span className="font-semibold">Диалоги</span>
@@ -197,6 +217,20 @@ const Layout: React.FC<LayoutProps> = ({
                     </div>
                 )}
             </main>
+
+            {showIosHint && (
+                <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => setShowIosHint(false)}>
+                    <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl dark:bg-slate-800" onClick={(e) => e.stopPropagation()}>
+                        <h3 className="mb-3 text-lg font-bold text-slate-800 dark:text-white">Установить на iPhone</h3>
+                        <ol className="mb-4 list-decimal space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
+                            <li>Откройте сайт в <b>Safari</b>.</li>
+                            <li>Нажмите кнопку <b>«Поделиться»</b> (квадрат со стрелкой вверх).</li>
+                            <li>Выберите <b>«На экран „Домой“»</b> и нажмите «Добавить».</li>
+                        </ol>
+                        <button onClick={() => setShowIosHint(false)} className="w-full rounded-xl bg-emerald-600 py-3 font-bold text-white">Понятно</button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

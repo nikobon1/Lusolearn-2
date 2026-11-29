@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState, useRef } from 'react';
 import { Session } from '@supabase/supabase-js';
 import { Auth } from './components/Auth';
 import Layout from './components/Layout';
@@ -59,7 +59,16 @@ export default function App() {
     const [offlineMode, setOfflineMode] = useState(false);
     // Remember the open screen: if the phone unloads the tab in the background,
     // reopening it returns to the same section instead of the home screen
+    // Home-screen shortcuts open the app with ?view=study|create
+    const [launchView] = useState(() => {
+        try {
+            const v = new URLSearchParams(window.location.search).get('view');
+            if (v) window.history.replaceState(null, '', window.location.pathname);
+            return v;
+        } catch { return null; }
+    });
     const [view, setView] = useState<ViewState>(() => {
+        if (launchView === 'create') return ViewState.Create;
         try {
             const saved = sessionStorage.getItem('luso_view') as ViewState | null;
             const restorable = [ViewState.Dashboard, ViewState.Frequency, ViewState.Lessons, ViewState.Conjugation, ViewState.Phrases, ViewState.Dialogues, ViewState.StoryList, ViewState.Create];
@@ -164,6 +173,14 @@ export default function App() {
         setStudySessionKey(k => k + 1);
         setView(ViewState.Study);
     };
+
+    // Shortcut "Учить": start today's plan as soon as the cards are loaded
+    const launchedStudy = useRef(false);
+    useEffect(() => {
+        if (launchView !== 'study' || launchedStudy.current || loading || !accountKey || loadedFor !== accountKey) return;
+        launchedStudy.current = true;
+        startPlanSession();
+    });
 
     // "Учить": today's plan (reviews + new words); when it's done, an extra portion of due reviews
     const startPlanSession = () => {
