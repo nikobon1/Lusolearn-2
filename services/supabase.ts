@@ -1,3 +1,4 @@
+import { imageMime } from "../lib/imageMime";
 import { createClient } from '@supabase/supabase-js';
 import { env } from '../config/env';
 // Supabase client configuration is resolved via config/env.ts
@@ -162,10 +163,11 @@ export const saveGlobalImage = async (word: string, base64Data: string): Promise
             .replace(/[^a-z0-9-]/g, '_')
             .substring(0, 64);
 
-        const fileName = `${safeFilename}_${Date.now()}.png`;
+        const { mime, ext } = imageMime(base64Data);
+        const fileName = `${safeFilename}_${Date.now()}.${ext}`;
 
         // 2. Upload to global bucket
-        const publicUrl = await uploadBase64File('global-images', fileName, base64Data, 'image/png');
+        const publicUrl = await uploadBase64File('global-images', fileName, base64Data, mime);
 
         if (publicUrl) {
             // 3. Insert into global cache table

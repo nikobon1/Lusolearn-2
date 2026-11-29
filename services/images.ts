@@ -1,3 +1,4 @@
+import { imageMime } from "../lib/imageMime";
 import { generateContent, callWithRetry } from "./client";
 import { findGlobalImage, saveGlobalImage, uploadBase64File } from "./supabase";
 import { supabase } from "./supabase";
@@ -26,13 +27,15 @@ export const getOrGenerateImage = async (prompt: string, word: string): Promise<
         return savedUrl;
     }
 
-    return `data:image/png;base64,${base64Image}`;
+    return `data:${imageMime(base64Image).mime};base64,${base64Image}`;
 };
 
 export const generateImage = async (prompt: string): Promise<string> => {
     const response = await callWithRetry(() => generateContent({
         model: MODELS.image,
         contents: { parts: [{ text: prompt }] },
+        // Gemini 3.x image models default to a wide 16:9 frame; cards show a square-ish picture
+        config: { imageConfig: { aspectRatio: '1:1' } },
     }));
 
     if (response.inlineData?.data) {
@@ -91,7 +94,8 @@ export const regenerateMissingImages = async (
             // The shared picture for this word may itself be broken — then make a fresh one for this card
             if (!(await imageLoads(imageUrl))) {
                 const base64 = await generateImage(prompt);
-                imageUrl = (await uploadBase64File('global-images', `repair/${card.id}_${Date.now()}.png`, base64, 'image/png')) || `data:image/png;base64,${base64}`;
+                const { mime, ext } = imageMime(base64);
+                imageUrl = (await uploadBase64File('global-images', `repair/${card.id}_${Date.now()}.${ext}`, base64, mime)) || `data:${mime};base64,${base64}`;
             }
 
             // Update in database
