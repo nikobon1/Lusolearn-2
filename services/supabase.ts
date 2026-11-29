@@ -1,4 +1,5 @@
 import { imageMime } from "../lib/imageMime";
+import { cacheKey, STYLE_FOLDER } from "../shared/imageStyle";
 import { createClient } from '@supabase/supabase-js';
 import { env } from '../config/env';
 // Supabase client configuration is resolved via config/env.ts
@@ -134,7 +135,7 @@ export const saveGlobalAudio = async (text: string, base64Data: string): Promise
 
 export const findGlobalImage = async (word: string): Promise<string | null> => {
     try {
-        const normalizedWord = word.trim().toLowerCase();
+        const normalizedWord = cacheKey(word);
         const { data, error } = await supabase
             .from('global_word_images')
             .select('image_url')
@@ -154,17 +155,17 @@ export const saveGlobalImage = async (word: string, base64Data: string): Promise
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return null;
 
-        const normalizedWord = word.trim().toLowerCase();
+        const normalizedWord = cacheKey(word);
 
         // Sanitize filename
-        const safeFilename = normalizedWord
+        const safeFilename = word.trim().toLowerCase()
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
             .replace(/[^a-z0-9-]/g, '_')
             .substring(0, 64);
 
         const { mime, ext } = imageMime(base64Data);
-        const fileName = `${safeFilename}_${Date.now()}.${ext}`;
+        const fileName = `${STYLE_FOLDER}${safeFilename}_${Date.now()}.${ext}`;
 
         // 2. Upload to global bucket
         const publicUrl = await uploadBase64File('global-images', fileName, base64Data, mime);
