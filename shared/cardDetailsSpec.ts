@@ -81,15 +81,11 @@ export const buildCardDetailsRequest = (word: string, meaning?: string) => {
     Requirements:
     1. Definition in simple PT.
     2. 4 Examples (A1-B2).
-    3. Visual prompt: Write a detailed prompt for generating a REALISTIC, life-like illustration of this word. 
-       The prompt should describe a concrete scene or object that represents the word's meaning.
-       Style: Modern digital art, warm colors, soft lighting, educational flashcard style.
-       Example for "o pão": "A freshly baked loaf of bread on a wooden cutting board, with steam rising, warm kitchen background"
-    3a. The visual prompt must be in English and contain one concrete real-life scene with a clear main subject.
-    3b. Use realistic photography style details: natural lighting, real textures, natural proportions, and believable environment.
-    3c. For abstract words, show an everyday human situation that clearly demonstrates the concept.
-    3d. Explicitly avoid: abstract art, symbolism, surrealism, icon style, flat vector style, watercolor style.
-    3e. Always append: "no text, no letters, no logos".
+    3. Visual prompt: in English, one short sentence describing WHAT to draw for this word: one concrete object or one simple action with a clear main subject.
+       Describe only the content, not the art style (the style is added separately).
+       Example for "o pão": "a loaf of bread on a cutting board"; for "sentar-se": "a man in the middle of sitting down on a chair".
+    3a. For abstract words, describe a simple everyday situation that makes the meaning obvious.
+    3b. Never ask for text, letters or signs in the picture.
     4. Grammar notes in Russian.
     5. Frequency rank estimate.
     6. Conjugation if verb (Present, Perf, Imperf, Future).

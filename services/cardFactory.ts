@@ -2,8 +2,8 @@ import { Difficulty, Example, Flashcard } from '../types';
 import { getWordDetails } from './wordEntries';
 import { getOrGenerateImage } from './images';
 import { isAiAccountError } from './client';
+import { buildImagePrompt, defaultScene } from '../shared/imageStyle';
 
-const IMAGE_STYLE_SUFFIX = ", photorealistic educational flashcard image, single clear main subject, real-world scene, natural colors, natural lighting, realistic textures, clean background, no text, no letters, no logos, no abstract art, no symbolism, no surreal elements, no flat vector style";
 
 export interface BuildCardOptions {
     folderIds: string[];
@@ -46,11 +46,10 @@ export const buildFlashcard = async (
 
     let imageUrl: string | undefined;
     // Shared image cache is keyed by word; entries filled from old cards may have no visual prompt
-    const visualPrompt = details.visualPrompt
-        || `A realistic everyday scene clearly illustrating the Portuguese word "${word}" (meaning: ${translation})`;
+    const visualPrompt = details.visualPrompt || defaultScene(word, translation);
     {
         try {
-            imageUrl = await getOrGenerateImage(visualPrompt + IMAGE_STYLE_SUFFIX, word);
+            imageUrl = await getOrGenerateImage(buildImagePrompt(visualPrompt), word);
         } catch (imgErr) {
             console.warn('Image generation failed:', imgErr);
         }

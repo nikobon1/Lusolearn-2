@@ -12,8 +12,8 @@ export const MODELS = {
     transcribe: 'gemini-3.8-flash',
     /** Text-to-speech (replaces gemini-2.5-flash-preview-tts). Returns WAV — decoded natively in services/audio.ts */
     tts: 'gemini-3.8-flash-tts',
-    /** Card pictures */
-    image: 'gemini-2.5-flash-image',
+    /** Card pictures (replaces gemini-2.5-flash-image: ~13% cheaper, ~2× faster, same quality in tests). Returns JPEG */
+    image: 'gemini-3.1-flash-lite-image',
 };
 
 /**

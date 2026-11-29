@@ -1,7 +1,9 @@
-import { generateContent, callWithRetry } from "./client";
+import { imageMime } from "../lib/imageMime";
+import { generateContent, callWithRetry, isAiAccountError } from "./client";
 import { findGlobalImage, saveGlobalImage, uploadBase64File } from "./supabase";
 import { supabase } from "./supabase";
 import { MODELS } from '../shared/models';
+import { buildImagePrompt, defaultScene, isCurrentStyle, STYLE_FOLDER } from '../shared/imageStyle';
 
 // Orchestrator for Images: Cache -> GenAI -> Save -> Return
 export const getOrGenerateImage = async (prompt: string, word: string): Promise<string> => {
@@ -26,13 +28,15 @@ export const getOrGenerateImage = async (prompt: string, word: string): Promise<
         return savedUrl;
     }
 
-    return `data:image/png;base64,${base64Image}`;
+    return `data:${imageMime(base64Image).mime};base64,${base64Image}`;
 };
 
 export const generateImage = async (prompt: string): Promise<string> => {
     const response = await callWithRetry(() => generateContent({
         model: MODELS.image,
         contents: { parts: [{ text: prompt }] },
+        // Gemini 3.x image models default to a wide 16:9 frame; cards show a square-ish picture
+        config: { imageConfig: { aspectRatio: '1:1' } },
     }));
 
     if (response.inlineData?.data) {
@@ -52,7 +56,7 @@ export const imageLoads = (url: string, timeoutMs = 10000): Promise<boolean> =>
         img.src = url;
     });
 
-/** Cards whose picture is missing or doesn't load. Checks several at a time. */
+/** Cards whose picture is missing, doesn't load, or is in an old style. Checks several at a time. */
 export const findCardsNeedingImages = async <T extends { id: string; imageUrl?: string }>(
     cards: T[],
     onProgress?: (checked: number, total: number) => void,
@@ -63,7 +67,8 @@ export const findCardsNeedingImages = async <T extends { id: string; imageUrl?: 
     const worker = async () => {
         while (queue.length) {
             const card = queue.shift()!;
-            const ok = !!card.imageUrl && await imageLoads(card.imageUrl);
+            // Old-style pictures are redrawn anyway — only current-style ones need a load check
+            const ok = isCurrentStyle(card.imageUrl) && await imageLoads(card.imageUrl!);
             if (!ok) result.push(card);
             onProgress?.(++checked, cards.length);
         }
@@ -72,43 +77,54 @@ export const findCardsNeedingImages = async <T extends { id: string; imageUrl?: 
     return result;
 };
 
-// Regenerate images for the given cards (missing or broken); the shared picture base is used first, generation only if needed
+/**
+ * Draws pictures in the current house style for the given cards (missing, broken or old-style).
+ * The shared picture base is used first; one picture per word even if several cards share it.
+ */
 export const regenerateMissingImages = async (
-    cards: Array<{ id: string; originalTerm: string; translation: string; imageUrl?: string }>,
+    cards: Array<{ id: string; originalTerm: string; translation: string; imageUrl?: string; imagePrompt?: string }>,
     onProgress: (current: number, total: number, word: string) => void,
     onCardUpdated: (cardId: string, imageUrl: string) => void
 ): Promise<number> => {
-    const cardsWithoutImages = cards;
+    let done = 0;
     let regenerated = 0;
+    const byWord = new Map<string, Promise<string>>();
+    const queue = [...cards];
 
-    for (let i = 0; i < cardsWithoutImages.length; i++) {
-        const card = cardsWithoutImages[i];
-        onProgress(i + 1, cardsWithoutImages.length, card.originalTerm);
-
-        try {
-            const prompt = `A photorealistic educational flashcard image for "${card.originalTerm}" (${card.translation}). Show one concrete real-world scene or object with a single clear main subject, realistic textures, natural proportions, and natural lighting. If the word is abstract, show an everyday human situation that clearly demonstrates it. No abstract art, no symbolism, no surreal elements, no flat vector style, no watercolor style, no text, no letters, no logos.`;
-            let imageUrl = await getOrGenerateImage(prompt, card.originalTerm);
-            // The shared picture for this word may itself be broken — then make a fresh one for this card
-            if (!(await imageLoads(imageUrl))) {
-                const base64 = await generateImage(prompt);
-                imageUrl = (await uploadBase64File('global-images', `repair/${card.id}_${Date.now()}.png`, base64, 'image/png')) || `data:image/png;base64,${base64}`;
-            }
-
-            // Update in database
-            await supabase
-                .from('flashcards')
-                .update({ image_url: imageUrl })
-                .eq('id', card.id);
-
-            onCardUpdated(card.id, imageUrl);
-            regenerated++;
-
-            // Small delay to avoid rate limiting
-            await new Promise(resolve => setTimeout(resolve, 500));
-        } catch (error) {
-            console.error(`Failed to regenerate image for ${card.originalTerm}:`, error);
+    const pictureFor = (card: typeof cards[number]) => {
+        const key = card.originalTerm.trim().toLowerCase();
+        if (!byWord.has(key)) {
+            byWord.set(key, (async () => {
+                const prompt = buildImagePrompt(card.imagePrompt || defaultScene(card.originalTerm, card.translation));
+                let imageUrl = await getOrGenerateImage(prompt, card.originalTerm);
+                // The shared picture for this word may itself be broken — then make a fresh one
+                if (imageUrl.startsWith('http') && !(await imageLoads(imageUrl))) {
+                    const base64 = await generateImage(prompt);
+                    const { mime, ext } = imageMime(base64);
+                    imageUrl = (await uploadBase64File('global-images', `${STYLE_FOLDER}repair/${card.id}_${Date.now()}.${ext}`, base64, mime)) || `data:${mime};base64,${base64}`;
+                }
+                return imageUrl;
+            })());
         }
-    }
+        return byWord.get(key)!;
+    };
 
+    const worker = async () => {
+        while (queue.length) {
+            const card = queue.shift()!;
+            try {
+                const imageUrl = await pictureFor(card);
+                await supabase.from('flashcards').update({ image_url: imageUrl }).eq('id', card.id);
+                onCardUpdated(card.id, imageUrl);
+                regenerated++;
+            } catch (error) {
+                console.error(`Failed to regenerate image for ${card.originalTerm}:`, error);
+                // A spend cap or billing problem won't fix itself — stop instead of failing every card
+                if (isAiAccountError(error)) { queue.length = 0; throw error; }
+            }
+            onProgress(++done, cards.length, card.originalTerm);
+        }
+    };
+    await Promise.all(Array.from({ length: 3 }, worker));
     return regenerated;
 };

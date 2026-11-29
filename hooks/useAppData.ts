@@ -1,3 +1,4 @@
+import { imageMime } from "../lib/imageMime";
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Session } from '@supabase/supabase-js';
 import { supabase, uploadBase64File } from '../services/supabase';
@@ -153,8 +154,9 @@ export const useAppData = (session: Session | null, offlineMode: boolean) => {
 
                     let imageUrl = c.imageUrl;
                     if (c.imageUrl && c.imageUrl.length > 500 && !c.imageUrl.startsWith('http')) {
-                        const fileName = `${session.user.id}/${c.id}.png`;
-                        const publicUrl = await uploadBase64File('media', `images/${fileName}`, c.imageUrl, 'image/png');
+                        const { mime, ext } = imageMime(c.imageUrl.includes(',') ? c.imageUrl.split(',')[1] : c.imageUrl);
+                        const fileName = `${session.user.id}/${c.id}.${ext}`;
+                        const publicUrl = await uploadBase64File('media', `images/${fileName}`, c.imageUrl, mime);
                         if (publicUrl) imageUrl = publicUrl;
                     }
 

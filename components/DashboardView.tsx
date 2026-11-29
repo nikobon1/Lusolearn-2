@@ -14,6 +14,7 @@ import { suggestSmartSorting, SmartSortSuggestion } from '../services/geminiServ
 import { findCardsNeedingImages, regenerateMissingImages } from '../services/images';
 import { simpleHash } from '../lib/hash';
 import { notifyError, notifyInfo, notifySuccess } from '../lib/notifications';
+import { describeAiError } from '../services/client';
 import { createFolderRecord, deleteFolderRecord } from '../services/repositories/foldersRepository';
 import { isPaused } from '../domain/paused';
 import { firstName, getGreeting } from '../domain/greeting';
@@ -400,12 +401,13 @@ const DashboardView: React.FC<DashboardProps> = ({
 
     // Pictures: find cards whose picture is missing or broken, then restore them
     const [imagesToFix, setImagesToFix] = useState<Flashcard[]>([]);
+    const regenWords = useMemo(() => new Set(imagesToFix.map(c => c.originalTerm.trim().toLowerCase())).size, [imagesToFix]);
     const handleRegenerateImages = async () => {
         setIsRegeneratingImages(true);
         try {
             const broken = await findCardsNeedingImages(cards, (done, total) => setRegenerationProgress({ current: done, total, word: 'проверка' }));
             if (broken.length === 0) {
-                notifyInfo('У всех карточек картинки на месте.');
+                notifyInfo('Все картинки уже в едином стиле и открываются.');
                 return;
             }
             setImagesToFix(broken);
@@ -427,10 +429,10 @@ const DashboardView: React.FC<DashboardProps> = ({
                     setCards(prev => prev.map(c => (c.id === cardId ? { ...c, imageUrl } : c)));
                 }
             );
-            notifySuccess(`Картинки восстановлены: ${fixed} из ${imagesToFix.length}`);
+            notifySuccess(`Картинки перерисованы: ${fixed} из ${imagesToFix.length}`);
         } catch (error) {
             console.error("Regeneration error:", error);
-            notifyError('Ошибка при восстановлении картинок.');
+            notifyError(describeAiError(error, 'Ошибка при перерисовке картинок. Уже готовые сохранены — можно запустить ещё раз.'));
         } finally {
             setIsRegeneratingImages(false);
             setRegenerationProgress({ current: 0, total: 0, word: '' });
@@ -547,7 +549,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                                         onClick={handleRegenerateImages}
                                         disabled={isRegeneratingImages}
                                         className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-colors bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 hover:bg-purple-100 border border-purple-200 disabled:opacity-50"
-                                        title="Найти и восстановить недостающие или неработающие картинки"
+                                        title="Перерисовать картинки в едином стиле: недостающие, неработающие и старые"
                                     >
                                         {isRegeneratingImages ? (
                                             <>
@@ -694,12 +696,12 @@ const DashboardView: React.FC<DashboardProps> = ({
             {showImageRegenConfirm && (
                 <div className="absolute inset-0 z-[85] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl">
-                        <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-2">Восстановить картинки?</h3>
-                        <p className="text-sm text-slate-500 mb-2">Без картинки или с неработающей ссылкой: <b>{imagesToFix.length}</b> {imagesToFix.length === 1 ? 'карточка' : imagesToFix.length < 5 ? 'карточки' : 'карточек'}.</p>
+                        <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-2">Перерисовать картинки?</h3>
+                        <p className="text-sm text-slate-500 mb-2">Картинки всех карточек будут в одном стиле — простая плоская иллюстрация, без надписей. Нужно перерисовать: <b>{imagesToFix.length}</b> {imagesToFix.length === 1 ? 'карточка' : imagesToFix.length < 5 ? 'карточки' : 'карточек'} ({regenWords} {regenWords === 1 ? 'слово' : regenWords < 5 ? 'слова' : 'слов'}).</p>
                         <p className="text-xs text-slate-400 mb-1">{imagesToFix.slice(0, 8).map(c => c.originalTerm).join(', ')}{imagesToFix.length > 8 ? '…' : ''}</p>
-                        <p className="text-xs text-slate-400 mb-6">Сначала берём готовые картинки из общей базы (бесплатно), остальные генерируем — около $0,04 и 10 секунд за картинку.</p>
+                        <p className="text-xs text-slate-400 mb-6">Слова, уже нарисованные в новом стиле, берутся из общей базы бесплатно. Остальные: не больше ≈ ${(regenWords * 0.034).toFixed(2).replace('.', ',')} и ~{Math.max(1, Math.round(regenWords * 4 / 3 / 60))} мин. Не закрывайте приложение; если прервётся — запустите ещё раз, готовые картинки сохранятся.</p>
                         <div className="space-y-3">
-                            <button onClick={startRegenerateImages} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl">Восстановить</button>
+                            <button onClick={startRegenerateImages} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl">Перерисовать</button>
                             <button onClick={() => setShowImageRegenConfirm(false)} className="w-full py-3 bg-white border-2 border-slate-200 font-bold rounded-xl">Отмена</button>
                         </div>
                     </div>
