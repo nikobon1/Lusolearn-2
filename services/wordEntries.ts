@@ -1,5 +1,6 @@
 import { AICardDetails } from '../types';
 import { enforceRussianPatternExplanations, generateCardDetails } from './vocabulary';
+import { lang } from '../lib/i18n';
 
 export interface WordDetailsResult {
     details: AICardDetails;
@@ -21,7 +22,7 @@ export const getWordDetails = async (term: string, translation: string): Promise
         response = await fetch('/api/word', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ term, translation }),
+            body: JSON.stringify({ term, translation, lang }),
         });
     } catch {
         response = null;

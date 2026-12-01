@@ -3,6 +3,7 @@ import { generateContent, callWithRetry } from "./client";
 import type { DialogueTurn, Scenario } from "../domain/dialogues";
 import type { CefrLevel } from "../domain/reviewExercise";
 import { MODELS, thinkingFor } from '../shared/models';
+import { AI_LANG, lang } from '../lib/i18n';
 
 export interface DialogueReply {
     check: { ok: boolean; corrected: string; correctedRu: string; note: string };
@@ -50,9 +51,9 @@ ${transcript}
 LEARNER: ${learnerLine}
 
 The learner's line may come from speech recognition (ignore punctuation/capitals). Return JSON:
-- check: ok = true if the line is understandable and grammatically acceptable; corrected = the line in correct, natural European Portuguese (same meaning; same as the original if it was fine); correctedRu = its Russian translation; note = one short tip in Russian about the main mistake (empty if ok). Address the learner as "вы", avoid gendered verb forms.
+- check: ok = true if the line is understandable and grammatically acceptable; corrected = the line in correct, natural European Portuguese (same meaning; same as the original if it was fine); correctedRu = its ${AI_LANG} translation; note = one short tip in ${AI_LANG} about the main mistake (empty if ok). ${lang === 'en' ? 'Keep it friendly and neutral.' : 'Address the learner as "вы", avoid gendered verb forms.'}
 - reply: your next line in character (Portuguese), reacting to what the learner said. If they said something unclear, ask politely in simple words.
-- replyRu: Russian translation of reply.
+- replyRu: ${AI_LANG} translation of reply.
 - goalsDone: indices of ALL goals reached so far (including earlier ones).
 - hint: a short example of what the learner could say next (Portuguese, at their level; for words that depend on the learner's gender write both forms, e.g. "Obrigado/a"); hintRu: its translation.
 - finished: true when all goals are reached and the scene naturally ends (then reply is a friendly goodbye).`;

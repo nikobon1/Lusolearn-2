@@ -3,6 +3,7 @@ import { generateContent, callWithRetry } from "./client";
 import { VocabularyItem, AICardDetails, Example } from "../types";
 import { buildCardDetailsRequest } from "../shared/cardDetailsSpec";
 import { MODELS, thinkingFor } from '../shared/models';
+import { AI_LANG, lang } from '../lib/i18n';
 
 export interface VocabularyExtractionResult {
     items: VocabularyItem[];
@@ -11,9 +12,13 @@ export interface VocabularyExtractionResult {
 
 const hasCyrillic = (text: string): boolean => /[А-Яа-яЁё]/.test(text);
 
-export const translateExplanationToRussian = async (text: string): Promise<string> => {
+/** Already in the learner's language? (Russian = has Cyrillic; English = has none) */
+const inUserLanguage = (text: string) => (lang === 'en' ? !hasCyrillic(text) : hasCyrillic(text));
+
+/** Translates an explanation into the learner's language; `force` for Portuguese source text (definitions). */
+export const translateExplanationToRussian = async (text: string, force = false): Promise<string> => {
     const trimmed = (text || '').trim();
-    if (!trimmed || hasCyrillic(trimmed)) return trimmed;
+    if (!trimmed || (!force && inUserLanguage(trimmed))) return trimmed;
 
     const schema = {
         type: Type.OBJECT,
@@ -27,7 +32,7 @@ export const translateExplanationToRussian = async (text: string): Promise<strin
         model: MODELS.textLite,
         contents: {
             parts: [{
-                text: `Translate this grammar explanation into Russian.
+                text: `Translate this grammar explanation into ${AI_LANG}.
 Return JSON only.
 Keep the meaning exact and concise (1-2 short sentences).
 Text: ${JSON.stringify(trimmed)}`
@@ -51,7 +56,7 @@ export const enforceRussianPatternExplanations = async (examples: Example[]): Pr
         ex.patterns?.forEach((pattern, patternIndex) => {
             const explanation = (pattern.explanation || '').trim();
             if (!explanation) return;
-            if (hasCyrillic(explanation)) return;
+            if (inUserLanguage(explanation)) return;
             toTranslate.push({ exIndex, patternIndex, text: explanation });
         });
     });
@@ -81,7 +86,7 @@ export const extractVocabulary = async (
         properties: {
             suggestedFolder: {
                 type: Type.STRING,
-                description: "Suggested folder name in Russian based on the theme of all words (e.g. 'Еда', 'Путешествия', 'Дом', 'Работа', 'Глаголы движения'). Should be short, 1-2 words."
+                description: `Suggested folder name in ${AI_LANG} based on the theme of all words (e.g. ${lang === 'en' ? "'Food', 'Travel', 'Home', 'Work', 'Verbs of motion'" : "'Еда', 'Путешествия', 'Дом', 'Работа', 'Глаголы движения'"}). Should be short, 1-2 words.`
             },
             items: {
                 type: Type.ARRAY,
@@ -89,8 +94,8 @@ export const extractVocabulary = async (
                     type: Type.OBJECT,
                     properties: {
                         word: { type: Type.STRING, description: "The extracted Portuguese word (lemma/dictionary form). If Noun, include Article." },
-                        translation: { type: Type.STRING, description: "Russian translation." },
-                        context: { type: Type.STRING, description: "Краткое объяснение на РУССКОМ языке, почему это слово выделено (контекст)." }
+                        translation: { type: Type.STRING, description: `${AI_LANG} translation.` },
+                        context: { type: Type.STRING, description: `Short explanation in ${AI_LANG} of why this word was picked (context).` }
                     },
                     required: ["word", "translation", "context"]
                 }
@@ -105,8 +110,8 @@ export const extractVocabulary = async (
     RULES:
     1. If NOUN, include definite article (o/a/os/as).
     2. If VERB, provide infinitive.
-    3. Context in Russian.
-    4. Suggest a folder name in Russian that best describes all these words thematically (e.g. "Еда", "Природа", "Одежда", "Глаголы").
+    3. Context in ${AI_LANG}.
+    4. Suggest a folder name in ${AI_LANG} that best describes all these words thematically.${lang === 'en' ? '' : ' (e.g. "Еда", "Природа", "Одежда", "Глаголы")'}
 
     Return JSON with suggestedFolder and items array.
   `;
@@ -141,12 +146,12 @@ export const extractVocabulary = async (
     const result = JSON.parse(text) as { suggestedFolder: string; items: VocabularyItem[] };
     return {
         items: result.items || [],
-        suggestedFolder: result.suggestedFolder || 'Разное'
+        suggestedFolder: result.suggestedFolder || (lang === 'en' ? 'Misc' : 'Разное')
     };
 };
 
 export const generateCardDetails = async (word: string): Promise<AICardDetails> => {
-    const response = await callWithRetry(() => generateContent(buildCardDetailsRequest(word) as any));
+    const response = await callWithRetry(() => generateContent(buildCardDetailsRequest(word, undefined, AI_LANG) as any));
 
     const text = response.text;
     if (!text) throw new Error("No details generated");
@@ -178,10 +183,10 @@ export const enrichCardPatterns = async (originalTerm: string, examples: Example
         }
     };
 
-    const prompt = `Проанализируй грамматические паттерны в этих предложениях для слова "${originalTerm}". 
-    ВАЖНО: Объяснения (explanation) ОБЯЗАТЕЛЬНО на РУССКОМ языке. 
-    target - это португальское слово/фраза из предложения.
-    explanation - объяснение грамматического правила НА РУССКОМ.`;
+    const prompt = `Analyse the grammar patterns in these sentences for the word "${originalTerm}".
+    IMPORTANT: explanations MUST be in ${AI_LANG}.
+    target — the Portuguese word/phrase from the sentence.
+    explanation — the grammar rule explained in ${AI_LANG}.`;
     const response = await callWithRetry(() => generateContent({
         model: MODELS.text,
         contents: { parts: [{ text: `${prompt}\n${JSON.stringify(examples)}` }] } as any,

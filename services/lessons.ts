@@ -3,6 +3,7 @@ import { generateContent, callWithRetry } from './client';
 import { LessonAnalysis, LessonItem } from '../types';
 import { TranscriptLine, numberedForPrompt } from '../domain/transcript';
 import { MODELS, thinkingFor } from '../shared/models';
+import { AI_LANG, lang } from '../lib/i18n';
 
 const MAX_ITEMS = 20;
 
@@ -19,8 +20,8 @@ export const analyzeTranscript = async (
     const schema = {
         type: Type.OBJECT,
         properties: {
-            title: { type: Type.STRING, description: 'Short lesson title in Russian (2-5 words), e.g. "В банке: открытие счёта"' },
-            summary: { type: Type.STRING, description: 'What happens in the video, 2-4 sentences in Russian' },
+            title: { type: Type.STRING, description: `Short lesson title in ${AI_LANG} (2-5 words), e.g. ${lang === 'en' ? '"At the bank: opening an account"' : '"В банке: открытие счёта"'}` },
+            summary: { type: Type.STRING, description: `What happens in the video, 2-4 sentences in ${AI_LANG}` },
             variant: { type: Type.STRING, enum: ['pt-PT', 'pt-BR', 'mixed', 'unknown'] },
             items: {
                 type: Type.ARRAY,
@@ -29,10 +30,10 @@ export const analyzeTranscript = async (
                     properties: {
                         term: { type: Type.STRING, description: 'Single word in dictionary form (nouns with o/a article, verbs in infinitive) OR a useful phrase exactly as said' },
                         kind: { type: Type.STRING, enum: ['word', 'phrase'] },
-                        translation: { type: Type.STRING, description: 'Russian translation' },
+                        translation: { type: Type.STRING, description: `${AI_LANG} translation` },
                         line: { type: Type.INTEGER, description: 'Number N of the line "LN:" where it occurs' },
-                        lineTranslation: { type: Type.STRING, description: 'Russian translation of that whole line' },
-                        note: { type: Type.STRING, description: 'Optional short usage note in Russian (European Portuguese specifics, register)' },
+                        lineTranslation: { type: Type.STRING, description: `${AI_LANG} translation of that whole line` },
+                        note: { type: Type.STRING, description: `Optional short usage note in ${AI_LANG} (European Portuguese specifics, register)` },
                     },
                     required: ['term', 'kind', 'translation', 'line', 'lineTranslation'],
                 },
@@ -41,18 +42,18 @@ export const analyzeTranscript = async (
         required: ['title', 'summary', 'variant', 'items'],
     };
 
-    const prompt = `You are preparing a lesson for a Russian-speaking beginner learning EUROPEAN Portuguese (Portugal), focused on everyday situations.
+    const prompt = `You are preparing a lesson for a ${AI_LANG}-speaking beginner learning EUROPEAN Portuguese (Portugal), focused on everyday situations.
 Below is a video transcript, one numbered line per "LN:".
 
 Tasks:
-1. title and summary in Russian${userTitle ? ` (the learner called it: "${userTitle}")` : ''}.
+1. title and summary in ${AI_LANG}${userTitle ? ` (the learner called it: "${userTitle}")` : ''}.
 2. variant: is the speech European (pt-PT) or Brazilian (pt-BR) Portuguese?
 3. Pick up to ${MAX_ITEMS} items most useful for real-life situations:
    - about half: ready-made PHRASES / chunks people actually say ("Queria abrir uma conta", "Pode repetir, por favor?"), copied as said;
    - the rest: key WORDS in dictionary form (nouns with article, verbs in infinitive);
    - prefer frequent, reusable language over names and rare words; no duplicates.
-4. For each item give the line number where it occurs and the Russian translation of that line.
-Explanations in Russian. Return JSON only.
+4. For each item give the line number where it occurs and the ${AI_LANG} translation of that line.
+Explanations in ${AI_LANG}. Return JSON only.
 
 TRANSCRIPT:
 ${text}`;
@@ -87,7 +88,7 @@ ${text}`;
 
     return {
         analysis: {
-            title: raw.title?.trim() || userTitle || 'Видеоурок',
+            title: raw.title?.trim() || userTitle || (lang === 'en' ? 'Video lesson' : 'Видеоурок'),
             summary: raw.summary?.trim() || '',
             variant: (['pt-PT', 'pt-BR', 'mixed'] as const).includes(raw.variant as any) ? raw.variant : 'unknown',
             items,

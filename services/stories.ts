@@ -4,6 +4,7 @@ import type { CefrLevel } from "../domain/reviewExercise";
 import { Type } from "./geminiSchema";
 import { generateContent, callWithRetry } from "./client";
 import { MODELS, thinkingFor } from '../shared/models';
+import { AI_LANG, lang } from '../lib/i18n';
 
 export const generateStoryFromWords = async (words: string[]): Promise<{ pt: string, ru: string, audioBase64?: string }> => {
     const schema = {
@@ -17,7 +18,7 @@ export const generateStoryFromWords = async (words: string[]): Promise<{ pt: str
 
     const prompt = `
         Create a simple European Portuguese story (A2-B1) using: ${words.join(', ')}.
-        1-3 sentences. Return PT text and RU translation.
+        1-3 sentences. Return PT text and its ${AI_LANG} translation (field ru).
     `;
 
     const response = await callWithRetry(() => generateContent({
@@ -93,11 +94,11 @@ ${req.simpler ? `The previous version was too hard. Make it simpler and shorter,
 
 Return JSON:
 - title: short Portuguese title.
-- sentences: the story split into sentences, each with a natural Russian translation.
-- glossary: EVERY distinct word form used in the story (each surface form once, lowercase except names): form, lemma (dictionary form: infinitive for verbs, masculine singular for adjectives, singular for nouns WITHOUT article), ru (short Russian meaning in this context). Mark person/place names with name=true.
-- questions: 3 multiple-choice comprehension questions in simple Portuguese (q) with Russian translation (qRu), 3 options each in Portuguese, answer = index of the correct option (0-2). Vary the position of the correct answer.
+- sentences: the story split into sentences, each with a natural ${AI_LANG} translation.
+- glossary: EVERY distinct word form used in the story (each surface form once, lowercase except names): form, lemma (dictionary form: infinitive for verbs, masculine singular for adjectives, singular for nouns WITHOUT article), ru (short ${AI_LANG} meaning in this context). Mark person/place names with name=true.
+- questions: 3 multiple-choice comprehension questions in simple Portuguese (q) with ${AI_LANG} translation (qRu), 3 options each in Portuguese, answer = index of the correct option (0-2). Vary the position of the correct answer.
 - speak: one open question to answer aloud in one short sentence (qPt, qRu), plus a sample answer.
-- summary: one Russian sentence recapping what happened (memory for the next episode).
+- summary: one ${AI_LANG} sentence recapping what happened (memory for the next episode).
 `;
 
     const response = await callWithRetry(() => generateContent({
@@ -123,7 +124,7 @@ Story: ${story}
 Question: ${questionPt}
 Answer: "${answer}"
 Return JSON: ok = true if the answer makes sense for the question and is understandable (small mistakes are fine);
-feedback = 1-2 short sentences in Russian: praise or what to fix (grammar/word choice), friendly. Address the learner as "вы" and avoid gendered verb forms (write "получилось", "ответ верный", not "ты построил/построила");
+feedback = 1-2 short sentences in ${AI_LANG}: praise or what to fix (grammar/word choice), friendly. ${lang === 'en' ? 'Keep it encouraging and simple;' : 'Address the learner as "вы" and avoid gendered verb forms (write "получилось", "ответ верный", not "ты построил/построила");'}
 corrected = the answer rewritten in correct, natural European Portuguese (keep the learner's meaning).`;
     const response = await callWithRetry(() => generateContent({
         model: MODELS.text,

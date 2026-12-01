@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 export interface TranscriptionResult {
     transcript: string;
     confidence: number;
@@ -88,31 +89,31 @@ export function comparePronunciation(expected: string, heard: string): Pronuncia
 
     // More lenient thresholds for encouragement
     if (score >= 85) {
-        feedback = "Превосходно! 🎉 Вы отлично справились!";
+        feedback = tr("Превосходно! 🎉 Вы отлично справились!", "Excellent! 🎉 You nailed it!");
         isCorrect = true;
     } else if (score >= 65) {
         isCorrect = true;
         if (missing.length > 0 && missing.length <= 2) {
-            feedback = `Хорошо! 👍 Проверьте слова: «${missing.join('», «')}»`;
+            feedback = tr(`Хорошо! 👍 Проверьте слова: «${missing.join('», «')}»`, `Good! 👍 Check these words: “${missing.join('”, “')}”`);
         } else {
-            feedback = "Хорошо! 👍 Небольшие отличия, но вас понимают.";
+            feedback = tr("Хорошо! 👍 Небольшие отличия, но вас понимают.", "Good! 👍 Small differences, but you're understood.");
         }
     } else if (score >= 45) {
         isCorrect = false;
         if (missing.length > 0) {
             const tips = missing.slice(0, 3).join('», «');
-            feedback = `Почти! 🔄 Обратите внимание на: «${tips}»`;
+            feedback = tr(`Почти! 🔄 Обратите внимание на: «${tips}»`, `Almost! 🔄 Pay attention to: “${tips}”`);
         } else if (extra.length > 0) {
-            feedback = "Почти! 🔄 Попробуйте говорить медленнее.";
+            feedback = tr("Почти! 🔄 Попробуйте говорить медленнее.", "Almost! 🔄 Try speaking more slowly.");
         } else {
-            feedback = "Почти! 🔄 Послушайте оригинал и повторите.";
+            feedback = tr("Почти! 🔄 Послушайте оригинал и повторите.", "Almost! 🔄 Listen to the original and repeat.");
         }
     } else {
         isCorrect = false;
         if (heard.length < 3) {
-            feedback = "Не расслышал 🎧 Говорите громче и чётче.";
+            feedback = tr("Не расслышал 🎧 Говорите громче и чётче.", "Didn't catch that 🎧 Speak louder and more clearly.");
         } else {
-            feedback = "Попробуйте ещё! 🎯 Послушайте оригинал внимательно.";
+            feedback = tr("Попробуйте ещё! 🎯 Послушайте оригинал внимательно.", "Try again! 🎯 Listen to the original carefully.");
         }
     }
 

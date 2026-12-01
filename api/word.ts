@@ -4,7 +4,7 @@ import { normalizeTerm, senseKey, senseWords } from "../shared/wordKeys.js";
 import { buildCardDetailsRequest } from "../shared/cardDetailsSpec.js";
 
 /**
- * POST /api/word  { term, translation }
+ * POST /api/word  { term, translation, lang }  (lang: 'ru' | 'en' — language of the translation and explanations)
  * Shared word entries: returns an existing entry for this word+meaning, or generates one with
  * Gemini and saves it for everyone. Reading uses the public (anon) key; saving needs
  * SUPABASE_SERVICE_ROLE_KEY — without it the card is generated but not shared.
@@ -73,7 +73,7 @@ export default async function handler(req: any, res: any) {
         return;
     }
 
-    let body: { term?: unknown; translation?: unknown };
+    let body: { term?: unknown; translation?: unknown; lang?: unknown };
     try {
         body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     } catch {
@@ -82,6 +82,7 @@ export default async function handler(req: any, res: any) {
     }
     const term = typeof body.term === 'string' ? body.term.trim() : '';
     const translation = typeof body.translation === 'string' ? body.translation.trim() : '';
+    const lang = body.lang === 'en' ? 'en' : 'ru';
     if (!term || !translation || term.length > 150 || translation.length > 300) {
         res.status(400).json({ error: 'term and translation are required (max 150/300 chars)' });
         return;
@@ -100,6 +101,7 @@ export default async function handler(req: any, res: any) {
             .from('word_entries')
             .select('*')
             .eq('term_key', termKey)
+            .eq('lang', lang)
             .limit(20);
         if (!error && data) {
             const hit = pickEntry(data as EntryRow[], sense, translation);
@@ -121,7 +123,7 @@ export default async function handler(req: any, res: any) {
     }
     let details: any;
     try {
-        const request = buildCardDetailsRequest(term, translation);
+        const request = buildCardDetailsRequest(term, translation, lang === 'en' ? 'English' : 'Russian');
         const ai = new GoogleGenAI({ apiKey });
         const response = await ai.models.generateContent({
             model: request.model,
@@ -154,6 +156,7 @@ export default async function handler(req: any, res: any) {
             image_prompt: details.visualPrompt || null,
             frequency: details.frequency || null,
             source: 'ai',
+            lang,
         };
         const { data, error } = await client(SERVICE_KEY)
             .from('word_entries')
