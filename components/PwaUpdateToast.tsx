@@ -5,8 +5,19 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 const PwaUpdateToast: React.FC = () => {
     const { needRefresh: [needRefresh, setNeedRefresh], updateServiceWorker } = useRegisterSW({
         onRegisteredSW(_url, registration) {
-            // Long-lived installed app: look for a new version every hour
-            if (registration) setInterval(() => { registration.update().catch(() => undefined); }, 60 * 60 * 1000);
+            if (!registration) return;
+            // Look for a new version whenever the learner comes back to the app (and hourly while it stays open),
+            // at most once a minute
+            let last = 0;
+            const check = () => {
+                if (Date.now() - last < 60_000) return;
+                last = Date.now();
+                registration.update().catch(() => undefined);
+            };
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+            window.addEventListener('focus', check);
+            window.addEventListener('online', check);
+            setInterval(check, 60 * 60 * 1000);
         },
     });
 
