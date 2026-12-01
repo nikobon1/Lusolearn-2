@@ -364,6 +364,7 @@ export default function App() {
             <NotificationCenter />
             <Layout
                 view={view}
+                routeSteps={routeSteps}
                 setView={setView}
                 user={user}
                 theme={theme}

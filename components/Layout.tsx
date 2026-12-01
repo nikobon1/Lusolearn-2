@@ -5,6 +5,9 @@ import {
     FireIcon, SunIcon, MoonIcon, XIcon, BrainIcon, SettingsIcon, TargetIcon, VolumeIcon, GridIcon, MicIcon
 } from './Icons';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { PRACTICE_MODES, ModeStatusBadge, modeStatus } from './practiceModes';
+import type { RouteStep } from '../domain/todayRoute';
+import { PlayIcon } from './Icons';
 
 interface LayoutProps {
     children: React.ReactNode;
@@ -17,10 +20,12 @@ interface LayoutProps {
     onOpenStudy: () => void;
     dueCount: number;
     onShowHelp: () => void;
+    /** Today's route — marks practice modes as done / planned */
+    routeSteps?: RouteStep[];
 }
 
 const Layout: React.FC<LayoutProps> = ({
-    children, view, setView, user, theme, toggleTheme, onLogout, onOpenStudy, dueCount, onShowHelp
+    children, view, setView, user, theme, toggleTheme, onLogout, onOpenStudy, dueCount, onShowHelp, routeSteps
 }) => {
     const [showMobileMenu, setShowMobileMenu] = useState(false);
     const { canPrompt, iosHint, install } = useInstallPrompt();
@@ -75,35 +80,39 @@ const Layout: React.FC<LayoutProps> = ({
                     <h1 className="serif text-xl font-bold tracking-tight text-slate-800 dark:text-white">LusoLearn</h1>
                 </div>
 
-                <nav className="mt-4 flex-1 space-y-2 px-4">
-                    <button onClick={() => setView(ViewState.Dashboard)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 transition-all ${view === ViewState.Dashboard ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                        <HomeIcon className="h-5 w-5" /> Главная
-                    </button>
-                    <button onClick={() => setView(ViewState.Frequency)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 transition-all ${view === ViewState.Frequency ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                        <TargetIcon className="h-5 w-5" /> С нуля
-                    </button>
-                    <button onClick={() => setView(ViewState.Create)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 transition-all ${view === ViewState.Create ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                        <PlusIcon className="h-5 w-5" /> Создать
-                    </button>
-                    <button onClick={handleStudyOpen} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 transition-all ${view === ViewState.Study ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                        <TrophyIcon className="h-5 w-5" /> Учить
-                        {dueCount > 0 && <span className="ml-auto rounded-full bg-rose-500 px-1.5 text-[10px] text-white">{dueCount}</span>}
-                    </button>
-                    <button onClick={() => setView(ViewState.StoryList)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 transition-all ${view === ViewState.StoryList || view === ViewState.Story ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                        <BookIcon className="h-5 w-5" /> Истории
-                    </button>
-                    <button onClick={() => setView(ViewState.Lessons)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 transition-all ${view === ViewState.Lessons ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                        <VolumeIcon className="h-5 w-5" /> Видеоуроки
-                    </button>
-                    <button onClick={() => setView(ViewState.Conjugation)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 transition-all ${view === ViewState.Conjugation ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                        <GridIcon className="h-5 w-5" /> Спряжения
-                    </button>
-                    <button onClick={() => setView(ViewState.Phrases)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 transition-all ${view === ViewState.Phrases ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                        <BookIcon className="h-5 w-5" /> Фразы
-                    </button>
-                    <button onClick={() => setView(ViewState.Dialogues)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 transition-all ${view === ViewState.Dialogues ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                        <MicIcon className="h-5 w-5" /> Диалоги
-                    </button>
+                <nav className="mt-2 flex flex-1 flex-col px-4">
+                    <p className="px-4 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Учёба</p>
+                    <div className="space-y-1">
+                        <button onClick={() => setView(ViewState.Dashboard)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${view === ViewState.Dashboard ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
+                            <HomeIcon className="h-5 w-5" /> Главная
+                        </button>
+                        <button onClick={handleStudyOpen} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${view === ViewState.Study ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
+                            <TrophyIcon className="h-5 w-5" /> Учить
+                            {dueCount > 0 && <span className="ml-auto rounded-full bg-rose-500 px-1.5 text-[10px] text-white">{dueCount}</span>}
+                        </button>
+                        <button onClick={() => setView(ViewState.Frequency)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${view === ViewState.Frequency ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
+                            <TargetIcon className="h-5 w-5" /> С нуля
+                        </button>
+                        <button onClick={() => setView(ViewState.Create)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${view === ViewState.Create ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
+                            <PlusIcon className="h-5 w-5" /> Создать
+                        </button>
+                    </div>
+
+                    <p className="mt-5 px-4 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Практика</p>
+                    <div className="space-y-1">
+                        {PRACTICE_MODES.map(mode => {
+                            const Icon = mode.icon;
+                            return (
+                                <button key={mode.id} onClick={() => setView(mode.view)} title={mode.subtitle} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${mode.views.includes(view) ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
+                                    <Icon className="h-5 w-5" /> {mode.label}
+                                    <span className="ml-auto shrink-0"><ModeStatusBadge status={modeStatus(routeSteps, mode)} /></span>
+                                </button>
+                            );
+                        })}
+                        <button onClick={() => setView(ViewState.Lessons)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${view === ViewState.Lessons ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
+                            <PlayIcon className="h-5 w-5" /> Видеоуроки
+                        </button>
+                    </div>
 
                     <div className="mt-auto space-y-2 border-t border-slate-100 pt-4 dark:border-slate-700">
                         {installButton && (
@@ -181,25 +190,20 @@ const Layout: React.FC<LayoutProps> = ({
                                     <span className="font-bold">Установить приложение</span>
                                 </button>
                             )}
-                            <button onClick={() => handleViewChange(ViewState.Dialogues)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
-                                <MicIcon className="h-5 w-5" />
-                                <span className="font-semibold">Диалоги</span>
-                            </button>
-                            <button onClick={() => handleViewChange(ViewState.Phrases)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
-                                <BookIcon className="h-5 w-5" />
-                                <span className="font-semibold">Фразы-шаблоны</span>
-                            </button>
-                            <button onClick={() => handleViewChange(ViewState.Conjugation)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
-                                <GridIcon className="h-5 w-5" />
-                                <span className="font-semibold">Спряжения</span>
-                            </button>
+                            {PRACTICE_MODES.map(mode => {
+                                const Icon = mode.icon;
+                                return (
+                                    <button key={mode.id} onClick={() => handleViewChange(mode.view)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
+                                        <Icon className="h-5 w-5" />
+                                        <span className="font-semibold">{mode.label}</span>
+                                        <span className="min-w-0 truncate text-xs text-slate-400">{mode.subtitle}</span>
+                                        <span className="ml-auto shrink-0"><ModeStatusBadge status={modeStatus(routeSteps, mode)} /></span>
+                                    </button>
+                                );
+                            })}
                             <button onClick={() => handleViewChange(ViewState.Lessons)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
-                                <VolumeIcon className="h-5 w-5" />
+                                <PlayIcon className="h-5 w-5" />
                                 <span className="font-semibold">Видеоуроки</span>
-                            </button>
-                            <button onClick={() => handleViewChange(ViewState.StoryList)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
-                                <BookIcon className="h-5 w-5" />
-                                <span className="font-semibold">Истории</span>
                             </button>
                             <button onClick={() => { setShowMobileMenu(false); onShowHelp(); }} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
                                 <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-current text-[11px] font-bold">?</span>
