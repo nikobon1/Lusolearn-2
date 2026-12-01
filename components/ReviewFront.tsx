@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Flashcard } from '../types';
-import { AnswerVerdict, Exercise, checkAnswer } from '../domain/reviewExercise';
+import { AnswerVerdict, Exercise, checkCardAnswer } from '../domain/reviewExercise';
 import { useSpeechRecording } from '../hooks/useSpeechRecording';
 import { BrainIcon, LoaderIcon, MicIcon, VolumeIcon } from './Icons';
 import VoiceMeter from './VoiceMeter';
@@ -13,6 +13,8 @@ export interface AnswerResult {
     expected: string;
     /** Answer was given by voice */
     spoken?: boolean;
+    /** Right word, only accents differ — counted as correct, the spelling is shown */
+    accentOnly?: boolean;
 }
 
 interface Props {
@@ -75,7 +77,8 @@ const AnswerBox: React.FC<{
         const score = speech.result.score;
         // Cloze: the learner may say just the word or the whole sentence — the word must be in it
         const said = ` ${plain(speech.result.heard)} `;
-        const containsAnswer = plain(expected).length > 0 && said.includes(` ${plain(expected)} `);
+        const containsAnswer = (plain(expected).length > 0 && said.includes(` ${plain(expected)} `))
+            || (expected.includes('…') && checkCardAnswer(speech.result.heard, expected).verdict === 'correct');
         const verdict: AnswerVerdict = containsAnswer || score >= 85 ? 'correct' : score >= 60 ? 'almost' : 'wrong';
         if (verdict === 'correct') sounds.success(); else if (verdict === 'almost') sounds.almost(); else sounds.error();
         onReveal({ verdict, given: speech.result.heard, expected, spoken: true });
@@ -83,7 +86,8 @@ const AnswerBox: React.FC<{
 
     const submit = () => {
         if (!value.trim()) return;
-        onReveal({ verdict: checkAnswer(value, expected), given: value.trim(), expected });
+        const { verdict, accentOnly } = checkCardAnswer(value, expected);
+        onReveal({ verdict, accentOnly, given: value.trim(), expected });
     };
 
     const toggleVoice = async () => {

@@ -378,6 +378,11 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                     <p className={`font-bold ${answerResult.verdict === 'correct' ? 'text-emerald-700 dark:text-emerald-300' : answerResult.verdict === 'almost' ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300'}`}>
                                         {answerResult.verdict === 'correct' ? tr('✓ Верно!', '✓ Correct!') : answerResult.verdict === 'almost' ? tr('≈ Почти! Обратите внимание на написание', '≈ Almost! Check the spelling') : answerResult.given ? tr('✗ Не совсем', '✗ Not quite') : tr('Правильный ответ', 'Correct answer')}
                                     </p>
+                                    {answerResult.verdict === 'correct' && answerResult.accentOnly && (
+                                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                                            {tr('Со знаками пишется так:', 'With accents it\'s written:')} <span className="font-bold text-slate-800 dark:text-white">{answerResult.expected}</span>
+                                        </p>
+                                    )}
                                     {answerResult.verdict !== 'correct' && (
                                         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                                             {tr('Правильно:', 'Correct:')} <span className="font-bold text-slate-800 dark:text-white">{answerResult.expected}</span>
