@@ -15,6 +15,8 @@ import { findCardsNeedingImages, regenerateMissingImages } from '../services/ima
 import { simpleHash } from '../lib/hash';
 import { notifyError, notifyInfo, notifySuccess } from '../lib/notifications';
 import { describeAiError } from '../services/client';
+import { PRACTICE_MODES, ModeStatusBadge, modeStatus } from './practiceModes';
+import { activeCards } from '../domain/paused';
 import { createFolderRecord, deleteFolderRecord } from '../services/repositories/foldersRepository';
 import { isPaused } from '../domain/paused';
 import { firstName, getGreeting } from '../domain/greeting';
@@ -57,79 +59,6 @@ interface DashboardProps {
 
 type StudyModeId = 'practice' | 'conjugation' | 'phrases' | 'dialogue' | 'story';
 
-interface StudyMode {
-    id: StudyModeId;
-    title: string;
-    subtitle: string;
-    details: string;
-    icon: React.FC<{ className?: string }>;
-    tone: string;
-    iconTone: string;
-}
-
-const STUDY_MODES: StudyMode[] = [
-    {
-        id: 'practice', title: 'Свободная тренировка', subtitle: 'Прогнать любые свои слова вне плана',
-        details: 'Выберите папку, тег или частотность — и повторите эти карточки сколько угодно раз. Расписание повторений и план дня не меняются, так что можно спокойно освежить тему перед разговором или походом к врачу. Слова на паузе сюда не попадают.',
-        icon: ChartIcon,
-        tone: 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-600 hover:border-slate-300 dark:hover:border-slate-500',
-        iconTone: 'bg-slate-50 dark:bg-slate-600',
-    },
-    {
-        id: 'conjugation', title: 'Тренажёр спряжений', subtitle: 'Формы глаголов: теория и практика',
-        details: 'Вкладка «Теория» — окончания по группам (-ar, -er, -ir), времена и неправильные глаголы с объяснениями. Вкладка «Практика» — видите глагол, лицо и время, вписываете форму (например, ir · nós · presente → vamos). Ответ проверяется сразу, при ошибке показывается правило.',
-        icon: GridIcon,
-        tone: 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 border-indigo-100 dark:border-indigo-800/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/30',
-        iconTone: 'bg-white dark:bg-indigo-900/50 shadow-sm',
-    },
-    {
-        id: 'phrases', title: 'Фразы-шаблоны', subtitle: 'Готовые конструкции для бытовых ситуаций',
-        details: 'Шаблоны вроде «Queria …, se faz favor» или «Onde fica …?» по ситуациям: кафе, магазин, транспорт, врач, документы, общение. Сначала смотрите шаблон с примерами и пояснением, потом тренируетесь: видите фразу по-русски и собираете её по-португальски. Помогает начать говорить, даже зная мало слов.',
-        icon: BookIcon,
-        tone: 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-300 border-emerald-100 dark:border-emerald-800/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/30',
-        iconTone: 'bg-white dark:bg-emerald-900/50 shadow-sm',
-    },
-    {
-        id: 'dialogue', title: 'Диалоги', subtitle: 'Поговорить с ИИ в бытовой сцене',
-        details: 'ИИ играет продавца на рынке, фармацевта, соседку Ana, сотрудника Finanças… В каждой сцене есть цели («заказать кофе», «спросить цену»). Отвечайте голосом или текстом — под каждой вашей фразой появится поправка, если что-то можно сказать правильнее. Застряли — «Подсказка». В конце исправленные фразы можно добавить в карточки.',
-        icon: MicIcon,
-        tone: 'bg-violet-50 dark:bg-violet-900/20 text-violet-800 dark:text-violet-200 border-violet-100 dark:border-violet-800/30 hover:bg-violet-100 dark:hover:bg-violet-900/30',
-        iconTone: 'bg-white dark:bg-violet-900/50 shadow-sm',
-    },
-    {
-        id: 'story', title: 'История', subtitle: 'Сериал из ваших слов: читать, слушать, отвечать',
-        details: 'Короткая серия сериала «Vida em Lisboa» (вы, соседка Ana, кафе, рынок…). В текст попадают слова, которые вы сейчас закрепляете, остальное написано знакомыми словами — сверху видно, сколько процентов слов вы знаете. Нажмите на слово — перевод и «в карточки»; 🔊 у предложения — озвучка и перевод. В конце 3 вопроса на понимание и ответ вслух с подсказкой, как сказать правильнее.',
-        icon: BookIcon,
-        tone: 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 border-amber-100 dark:border-amber-800/30 hover:bg-amber-100 dark:hover:bg-amber-900/30',
-        iconTone: 'bg-white dark:bg-amber-900/50 shadow-sm',
-    },
-];
-
-const StudyModeButton: React.FC<{ mode: StudyMode; open: boolean; onToggleInfo: () => void; onClick: () => void }> = ({ mode, open, onToggleInfo, onClick }) => {
-    const Icon = mode.icon;
-    return (
-        <div className={`rounded-2xl border transition-all ${mode.tone}`}>
-            <div className="flex items-center gap-1 pr-2">
-                <button onClick={onClick} title={mode.details} className="flex min-w-0 flex-1 items-center gap-3 p-4 text-left">
-                    <div className={`flex-shrink-0 rounded-full p-2 ${mode.iconTone}`}><Icon className="h-5 w-5" /></div>
-                    <div className="min-w-0">
-                        <p className="font-bold">{mode.title}</p>
-                        <p className="text-xs font-medium opacity-70">{mode.subtitle}</p>
-                    </div>
-                </button>
-                <button
-                    onClick={onToggleInfo}
-                    aria-label={`Как работает: ${mode.title}`}
-                    aria-expanded={open}
-                    className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold opacity-60 hover:opacity-100 ${open ? 'bg-black/5 opacity-100 dark:bg-white/10' : ''}`}
-                >
-                    ?
-                </button>
-            </div>
-            {open && <p className="px-4 pb-4 text-sm leading-relaxed opacity-90">{mode.details}</p>}
-        </div>
-    );
-};
 
 const DashboardView: React.FC<DashboardProps> = ({
     session, user, cards, setCards, folders, setFolders,
@@ -254,6 +183,7 @@ const DashboardView: React.FC<DashboardProps> = ({
     const learnedCardsCount = scopedCards.filter(c => c.interval > 0).length;
     const visibleCards = filteredCards.slice(0, visibleCount);
     const hasMoreCards = visibleCount < filteredCards.length;
+    const practiceableCount = useMemo(() => activeCards(filteredCards).length, [filteredCards]);
 
     // Folder Handlers
     const handleCreateFolder = async () => {
@@ -474,23 +404,30 @@ const DashboardView: React.FC<DashboardProps> = ({
                             settings={planSettings} onChangeSettings={onChangePlanSettings} onShowCards={onShowCards} onPracticeCards={onPracticeCards}
                             onAddWords={() => setView(ViewState.Frequency)} studySeconds={studySeconds} />
 
-                        {/* Study Actions */}
-                        <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 space-y-3">
-                            {STUDY_MODES.map(mode => (
-                                <StudyModeButton
-                                    key={mode.id}
-                                    mode={mode}
-                                    open={openModeInfo === mode.id}
-                                    onToggleInfo={() => setOpenModeInfo(v => (v === mode.id ? null : mode.id))}
-                                    onClick={() => {
-                                        if (mode.id === 'practice') onShowStudyConfig();
-                                        else if (mode.id === 'conjugation') setView(ViewState.Conjugation);
-                                        else if (mode.id === 'phrases') setView(ViewState.Phrases);
-                                        else if (mode.id === 'dialogue') setView(ViewState.Dialogues);
-                                        else setView(ViewState.StoryList);
-                                    }}
-                                />
-                            ))}
+                        {/* More practice — phones only (on a computer the same modes are in the sidebar) */}
+                        <div className="md:hidden rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                            <h3 className="mb-3 font-bold text-slate-800 dark:text-white">Ещё занятия</h3>
+                            <div className="grid grid-cols-2 gap-2">
+                                {PRACTICE_MODES.map(mode => {
+                                    const Icon = mode.icon;
+                                    return (
+                                        <div key={mode.id} className={`relative rounded-2xl border ${mode.tone}`}>
+                                            <button onClick={() => setView(mode.view)} className="flex w-full flex-col items-start gap-1.5 p-3 pr-8 text-left">
+                                                <span className="flex items-center gap-1.5"><Icon className="h-5 w-5" /><ModeStatusBadge status={modeStatus(routeSteps, mode)} /></span>
+                                                <span className="font-bold leading-tight">{mode.label}</span>
+                                                <span className="text-[11px] leading-snug opacity-70">{mode.subtitle}</span>
+                                            </button>
+                                            <button onClick={() => setOpenModeInfo(v => (v === mode.id ? null : mode.id))} aria-label={`Как работает: ${mode.label}`} aria-expanded={openModeInfo === mode.id}
+                                                className={`absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold opacity-60 hover:opacity-100 ${openModeInfo === mode.id ? 'bg-black/5 opacity-100 dark:bg-white/10' : ''}`}>?</button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            {openModeInfo && PRACTICE_MODES.some(m => m.id === openModeInfo) && (
+                                <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-600 dark:bg-slate-700/50 dark:text-slate-300">
+                                    <b>{PRACTICE_MODES.find(m => m.id === openModeInfo)!.label}.</b> {PRACTICE_MODES.find(m => m.id === openModeInfo)!.details}
+                                </p>
+                            )}
                         </div>
 
                         {/* Folders Widget */}
@@ -537,6 +474,13 @@ const DashboardView: React.FC<DashboardProps> = ({
                                     {activeFolderId !== 'all' && <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-1 rounded">{activeFolderId === 'default' ? 'Без категории' : folders.find(f => f.id === activeFolderId)?.name}</span>}
                                 </h3>
                                 <div className="flex gap-2">
+                                    {practiceableCount > 0 && (
+                                        <button onClick={() => onPracticeCards(activeCards(filteredCards))}
+                                            title="Свободная тренировка: прогнать эти слова вне плана, расписание повторений не меняется"
+                                            className="flex h-8 items-center gap-1 rounded-full bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700">
+                                            ▶ Тренировать · {practiceableCount}
+                                        </button>
+                                    )}
                                     <button
                                         onClick={() => { setShuffleSeed(Date.now()); setIsShuffled(prev => !prev); }}
                                         className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${isShuffled ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600'}`}
