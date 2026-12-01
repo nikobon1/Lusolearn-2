@@ -11,6 +11,7 @@ import {
     recallAccuracy, reviewForecast, speechCoverage, stageCounts, stageOf,
 } from '../domain/stats';
 
+import { lang, tr } from '../lib/i18n';
 interface StatsWidgetProps {
     cards: Flashcard[];
     user: UserProfile;
@@ -32,16 +33,16 @@ const STAGE_COLORS: Record<Stage, string> = {
     known: 'bg-emerald-400',
     solid: 'bg-emerald-700 dark:bg-emerald-500',
 };
-const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+const WEEKDAYS = [tr('Вс', 'Su'), tr('Пн', 'Mo'), tr('Вт', 'Tu'), tr('Ср', 'We'), tr('Чт', 'Th'), tr('Пт', 'Fr'), tr('Сб', 'Sa')];
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-const daysWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней');
+const daysWord = (n: number) => lang === 'en' ? (n === 1 ? 'day' : 'days') : (n % 10 === 1 && n % 100 !== 11 ? tr('день', 'day') : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? tr('дня', 'days') : tr('дней', 'days'));
 
 /** "?" next to a title: tap to show what the number means and how it's counted. */
 const InfoToggle: React.FC<{ open: boolean; onClick: () => void; label: string }> = ({ open, onClick, label }) => (
     <button
         onClick={onClick}
         aria-expanded={open}
-        aria-label={`Что это: ${label}`}
+        aria-label={tr(`Что это: ${label}`, `What is this: ${label}`)}
         className={`inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border text-[11px] font-bold transition-colors ${open ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-slate-400 hover:border-slate-400 hover:text-slate-600 dark:border-slate-600'}`}
     >
         ?
@@ -100,18 +101,18 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
             <div className="flex items-center gap-2 rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
                 <button onClick={toggleOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                     <ChartIcon className="h-5 w-5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <span className="font-bold text-slate-800 dark:text-white">Статистика</span>
+                    <span className="font-bold text-slate-800 dark:text-white">{tr('Статистика', 'Statistics')}</span>
                     <span className="truncate text-xs text-slate-500 dark:text-slate-400">
-                        {coverage ? `${pct(coverage.known)} речи` : ''}{streak > 0 ? ` · 🔥 ${streak}` : ''}{todayMinutes > 0 ? ` · ⏱ ${formatMinutes(todayMinutes)}` : ''}
+                        {coverage ? tr(`${pct(coverage.known)} речи`, `${pct(coverage.known)} of speech`) : ''}{streak > 0 ? ` · 🔥 ${streak}` : ''}{todayMinutes > 0 ? ` · ⏱ ${formatMinutes(todayMinutes)}` : ''}
                     </span>
                 </button>
                 <button
-                    onClick={() => onShowCards('Изученные слова', cards.filter(c => c.interval > 0))}
+                    onClick={() => onShowCards(tr('Изученные слова', 'Words studied'), cards.filter(c => c.interval > 0))}
                     className="flex-shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300"
                 >
-                    Слова · {studied}
+                    {tr('Слова ·', 'Words ·')} {studied}
                 </button>
-                <button onClick={toggleOpen} aria-label="Развернуть статистику" className="flex-shrink-0 px-1 text-slate-400 hover:text-slate-600">▾</button>
+                <button onClick={toggleOpen} aria-label={tr('Развернуть статистику', 'Expand statistics')} className="flex-shrink-0 px-1 text-slate-400 hover:text-slate-600">▾</button>
             </div>
         );
     }
@@ -131,7 +132,7 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
         <div className="space-y-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
             <button onClick={toggleOpen} className="flex items-center gap-2 text-left">
                 <ChartIcon className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="font-bold text-slate-800 dark:text-white">Статистика</h3>
+                <h3 className="font-bold text-slate-800 dark:text-white">{tr('Статистика', 'Statistics')}</h3>
                 <span className="text-slate-400">▴</span>
             </button>
 
@@ -140,14 +141,14 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
                 <div>
                     <div className="flex items-center gap-2">
                         <p className="text-4xl font-bold text-emerald-600 dark:text-emerald-400">{pct(coverage.known)}</p>
-                        <InfoToggle open={coverageInfo} onClick={() => setCoverageInfo(v => !v)} label="доля речи" />
+                        <InfoToggle open={coverageInfo} onClick={() => setCoverageInfo(v => !v)} label={tr('доля речи', 'share of speech')} />
                     </div>
-                    <p className="text-sm text-slate-600 dark:text-slate-300">обычной речи — слова, которые вы уже знаете</p>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">{tr('обычной речи — слова, которые вы уже знаете', 'of everyday speech — words you already know')}</p>
                     {coverageInfo && (
                         <div className="mt-2"><InfoText>
-                            <p>Какая часть слов в обычном разговоре — ваши. Посчитано по частотному словарю живой речи: «de», «que», «não» встречаются тысячи раз, «rinoceronte» — почти никогда, поэтому частые слова весят намного больше.</p>
-                            <p><b>Зелёная часть</b> — слова, которые вы знаете: интервал повторения от недели или отмечены «Знаю» в «С нуля». <b>Жёлтая</b> — слова, которые ещё учите.</p>
-                            <p>Для ориентира: 100 самых частых слов дают около 60% речи, 500 — около 78%, весь словарь «С нуля» (~1650 слов) — около 86%. Поэтому быстрее всего процент растёт от первых слов, и «С нуля» идёт по частоте. Для свободного понимания нужно знать 95% слов и больше — остальное добирается из своих тем и видео.</p>
+                            <p>{tr('Какая часть слов в обычном разговоре — ваши. Посчитано по частотному словарю живой речи: «de», «que», «não» встречаются тысячи раз, «rinoceronte» — почти никогда, поэтому частые слова весят намного больше.', 'How much of everyday conversation is made of your words. Counted from a frequency list of real speech: “de”, “que”, “não” come up thousands of times, “rinoceronte” almost never — so frequent words weigh much more.')}</p>
+                            <p><b>{tr('Зелёная часть', 'The green part')}</b> {tr('— слова, которые вы знаете: интервал повторения от недели или отмечены «Знаю» в «С нуля».', '— words you know: review interval of a week or more, or marked “Known” in “From zero”.')} <b>{tr('Жёлтая', 'Yellow')}</b> {tr('— слова, которые ещё учите.', '— words you\'re still learning.')}</p>
+                            <p>{tr('Для ориентира: 100 самых частых слов дают около 60% речи, 500 — около 78%, весь словарь «С нуля» (~1650 слов) — около 86%. Поэтому быстрее всего процент растёт от первых слов, и «С нуля» идёт по частоте. Для свободного понимания нужно знать 95% слов и больше — остальное добирается из своих тем и видео.', 'For reference: the 100 most frequent words cover about 60% of speech, 500 — about 78%, the whole “From zero” list (~1,650 words) — about 86%. That\'s why the percentage grows fastest with the first words, and “From zero” goes by frequency. Comfortable understanding needs 95% or more — the rest comes from your own topics and videos.')}</p>
                         </InfoText></div>
                     )}
                     <div className="relative mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
@@ -155,20 +156,20 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
                         <div className="absolute inset-y-0 left-0 rounded-full bg-emerald-500" style={{ width: pct(coverage.known) }} />
                     </div>
                     <p className="mt-1 text-xs text-slate-400">
-                        {coverage.withLearning > coverage.known + 0.005 && <>+{pct(coverage.withLearning - coverage.known)} в процессе изучения. </>}
-                        {coverage.nextMilestone !== null && <>До {pct(coverage.nextMilestone)} — ещё {coverage.wordsToMilestone} частых слов. </>}
+                        {coverage.withLearning > coverage.known + 0.005 && <>+{pct(coverage.withLearning - coverage.known)} {tr('в процессе изучения.', 'being learned.')} </>}
+                        {coverage.nextMilestone !== null && <>{tr('До', 'To')} {pct(coverage.nextMilestone)} {tr('— ещё', '— another')} {coverage.wordsToMilestone} {tr('частых слов.', 'frequent words.')} </>}
                     </p>
                     {coverage.nextMilestone !== null && (
-                        <button onClick={onAddWords} className="mt-1 text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-400">Добавить следующие слова →</button>
+                        <button onClick={onAddWords} className="mt-1 text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-400">{tr('Добавить следующие слова →', 'Add the next words →')}</button>
                     )}
                 </div>
             )}
 
             {/* 2. Stages */}
-            <Section title="Ваши слова" info={<>
-                <p>Все карточки (кроме слов на паузе) по тому, насколько прочно слово уже сидит в памяти. Стадия зависит от интервала — через сколько дней слово покажется снова.</p>
-                <p><b>Новые</b> — ещё не изучали. <b>Учу</b> — интервал меньше недели, слово легко забыть. <b>Знаю</b> — 1–3 недели. <b>Закреплено</b> — больше 3 недель: такое слово, скорее всего, останется надолго.</p>
-                <p>Нажмите на стадию, чтобы увидеть её слова. Если ошибиться в повторении, слово вернётся в «Учу» — это нормально.</p>
+            <Section title={tr('Ваши слова', 'Your words')} info={<>
+                <p>{tr('Все карточки (кроме слов на паузе) по тому, насколько прочно слово уже сидит в памяти. Стадия зависит от интервала — через сколько дней слово покажется снова.', 'All cards (except paused words) by how firmly the word is already in your memory. The stage depends on the interval — how many days until the word shows up again.')}</p>
+                <p><b>{tr('Новые', 'New')}</b> {tr('— ещё не изучали.', '— not studied yet.')} <b>{tr('Учу', 'Learning')}</b> {tr('— интервал меньше недели, слово легко забыть.', '— interval under a week, the word is easy to forget.')} <b>{tr('Знаю', 'Known')}</b> {tr('— 1–3 недели.', '— 1–3 weeks.')} <b>{tr('Закреплено', 'Mastered')}</b> {tr('— больше 3 недель: такое слово, скорее всего, останется надолго.', '— over 3 weeks: such a word will most likely stay for a long time.')}</p>
+                <p>{tr('Нажмите на стадию, чтобы увидеть её слова. Если ошибиться в повторении, слово вернётся в «Учу» — это нормально.', 'Tap a stage to see its words. If you get a review wrong, the word goes back to “Learning” — that\'s normal.')}</p>
             </>}>
                 <div className="flex h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
                     {(Object.keys(STAGE_LABELS) as Stage[]).map(s => stages[s] > 0 && (
@@ -196,19 +197,19 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
                 const prev = [...STREAK_MILESTONES].reverse().find(m => m <= streak) ?? 0;
                 const progress = next ? (streak - prev) / (next - prev) : 1;
                 return (
-                    <Section title="Регулярность" info={<>
-                        <p><b>Серия</b> — сколько дней подряд вы занимались (хотя бы один ответ, фраза или реплика в диалоге). Сегодняшний день засчитается после первого занятия, до конца дня серия не сгорит.</p>
-                        <p><b>❄️ Заморозка:</b> один пропущенный день в неделю не обнуляет серию — жизнь бывает. Два дня подряд без занятий серию сбрасывают.</p>
-                        <p><b>Недельная цель</b> — {WEEKLY_GOAL_DAYS} дней из 7. Награды открываются на сериях {STREAK_MILESTONES.slice(0, 6).join(', ')}… дней. Для памяти 10 минут каждый день полезнее, чем час раз в неделю.</p>
+                    <Section title={tr('Регулярность', 'Consistency')} info={<>
+                        <p><b>{tr('Серия', 'Streak')}</b> {tr('— сколько дней подряд вы занимались (хотя бы один ответ, фраза или реплика в диалоге). Сегодняшний день засчитается после первого занятия, до конца дня серия не сгорит.', '— how many days in a row you\'ve practised (at least one answer, phrase or dialogue line). Today counts after your first activity; the streak won\'t break before the day ends.')}</p>
+                        <p><b>{tr('❄️ Заморозка:', '❄️ Freeze:')}</b> {tr('один пропущенный день в неделю не обнуляет серию — жизнь бывает. Два дня подряд без занятий серию сбрасывают.', 'one missed day a week doesn\'t reset your streak — life happens. Two days in a row without practice reset it.')}</p>
+                        <p><b>{tr('Недельная цель', 'Weekly goal')}</b> — {WEEKLY_GOAL_DAYS} {tr('дней из 7. Награды открываются на сериях', 'days out of 7. Rewards unlock at streaks of')} {STREAK_MILESTONES.slice(0, 6).join(', ')}{tr('… дней. Для памяти 10 минут каждый день полезнее, чем час раз в неделю.', '… days. For memory, 10 minutes every day beats an hour once a week.')}</p>
                     </>}>
                         <div className="flex items-center gap-3">
                             <div className={`flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl text-3xl ${streak > 0 ? 'bg-orange-50 dark:bg-orange-900/20' : 'bg-slate-100 grayscale dark:bg-slate-700'}`}>🔥</div>
                             <div className="min-w-0 flex-1">
                                 <p className="text-slate-800 dark:text-white">
-                                    {streak > 0 ? <><b className="text-2xl">{streak}</b> <span className="text-sm">{daysWord(streak)} подряд</span></> : <span className="text-sm">Начните серию сегодня</span>}
+                                    {streak > 0 ? <><b className="text-2xl">{streak}</b> <span className="text-sm">{daysWord(streak)} {tr('подряд', 'in a row')}</span></> : <span className="text-sm">{tr('Начните серию сегодня', 'Start a streak today')}</span>}
                                 </p>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                                    Рекорд: {streakData.best} {daysWord(streakData.best)}{streakData.freezeReady ? ' · ❄️ заморозка готова' : ' · ❄️ заморозка использована'}
+                                    {tr('Рекорд:', 'Record:')} {streakData.best} {daysWord(streakData.best)}{streakData.freezeReady ? tr(' · ❄️ заморозка готова', ' · ❄️ freeze ready') : tr(' · ❄️ заморозка использована', ' · ❄️ freeze used')}
                                 </p>
                             </div>
                         </div>
@@ -225,19 +226,19 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
                                         : 'bg-slate-100 text-slate-400 dark:bg-slate-700'}`}>
                                         {d.active ? '✓' : d.frozen ? '❄' : d.today ? '?' : ''}
                                     </span>
-                                    <span className={`text-[10px] ${d.today ? 'font-bold text-slate-700 dark:text-slate-200' : 'text-slate-400'}`}>{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][i]}</span>
+                                    <span className={`text-[10px] ${d.today ? 'font-bold text-slate-700 dark:text-slate-200' : 'text-slate-400'}`}>{[tr('Пн', 'Mo'), tr('Вт', 'Tu'), tr('Ср', 'We'), tr('Чт', 'Th'), tr('Пт', 'Fr'), tr('Сб', 'Sa'), tr('Вс', 'Su')][i]}</span>
                                 </div>
                             ))}
                         </div>
                         <p className={`mt-2 text-xs ${goalMet ? 'font-bold text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                            {goalMet ? `🎯 Недельная цель выполнена: ${weekDone} из 7 дней!` : `Недельная цель: ${weekDone} из ${WEEKLY_GOAL_DAYS} дней`}
+                            {goalMet ? tr(`🎯 Недельная цель выполнена: ${weekDone} из 7 дней!`, `🎯 Weekly goal reached: ${weekDone} of 7 days!`) : tr(`Недельная цель: ${weekDone} из ${WEEKLY_GOAL_DAYS} дней`, `Weekly goal: ${weekDone} of ${WEEKLY_GOAL_DAYS} days`)}
                         </p>
 
                         {/* Milestones */}
                         <div className="mt-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-700/40">
                             <div className="mb-1.5 flex items-center justify-between text-xs">
-                                <span className="font-bold text-slate-600 dark:text-slate-300">{next ? `До награды «${next} дней»` : 'Все награды получены!'}</span>
-                                {next && <span className="text-slate-400">ещё {next - streak} {daysWord(next - streak)}</span>}
+                                <span className="font-bold text-slate-600 dark:text-slate-300">{next ? tr(`До награды «${next} дней»`, `Next reward: “${next} days”`) : tr('Все награды получены!', 'All rewards earned!')}</span>
+                                {next && <span className="text-slate-400">{lang === 'en' ? `${next - streak} ${daysWord(next - streak)} to go` : `ещё ${next - streak} ${daysWord(next - streak)}`}</span>}
                             </div>
                             <div className="h-2 overflow-hidden rounded-full bg-white dark:bg-slate-800">
                                 <div className="h-full rounded-full bg-gradient-to-r from-orange-400 to-amber-400 transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
@@ -246,7 +247,7 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
                                 {STREAK_MILESTONES.slice(0, 6).map(m => {
                                     const got = streakData.reached.includes(m);
                                     return (
-                                        <span key={m} title={got ? `Получено: серия ${m} дней` : `Серия ${m} дней`}
+                                        <span key={m} title={got ? tr(`Получено: серия ${m} дней`, `Earned: ${m}-day streak`) : tr(`Серия ${m} дней`, `${m}-day streak`)}
                                             className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${got ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' : 'bg-white text-slate-300 dark:bg-slate-800 dark:text-slate-600'}`}>
                                             {got ? '🏅' : '🔒'} {m}
                                         </span>
@@ -266,55 +267,55 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
                 const avgActive = activeDays.length ? Math.round(total / activeDays.length) : 0;
                 const max = Math.max(1, ...week.map(d => d.minutes));
                 return (
-                    <Section title="Время занятий" aside={<span className="text-xs text-slate-400">7 дней</span>} info={<>
-                        <p>Сколько минут вы занимались в каждый из последних 7 дней: карточки, фразы, глаголы, диалоги, истории, «С нуля» и видеоуроки. Время идёт, только пока открыт учебный экран и вы что-то делаете — если минуту ничего не нажимать, таймер останавливается. Телефон и компьютер суммируются.</p>
-                        <p>Для дней до появления таймера время оценено по вашим ответам (паузы длиннее 2 минут не считаются).</p>
-                        <p><b>В среднем</b> — за все 7 дней, включая пропущенные; <b>в дни занятий</b> — только по дням, когда вы занимались. Для языка лучше 15 минут каждый день, чем час раз в неделю.</p>
+                    <Section title={tr('Время занятий', 'Study time')} aside={<span className="text-xs text-slate-400">{tr('7 дней', '7 days')}</span>} info={<>
+                        <p>{tr('Сколько минут вы занимались в каждый из последних 7 дней: карточки, фразы, глаголы, диалоги, истории, «С нуля» и видеоуроки. Время идёт, только пока открыт учебный экран и вы что-то делаете — если минуту ничего не нажимать, таймер останавливается. Телефон и компьютер суммируются.', 'How many minutes you studied on each of the last 7 days: cards, phrases, verbs, dialogues, stories, “From zero” and video lessons. Time only counts while a study screen is open and you\'re doing something — if you don\'t touch anything for a minute, the timer stops. Phone and computer add up.')}</p>
+                        <p>{tr('Для дней до появления таймера время оценено по вашим ответам (паузы длиннее 2 минут не считаются).', 'For days before the timer existed, time is estimated from your answers (gaps longer than 2 minutes don\'t count).')}</p>
+                        <p><b>{tr('В среднем', 'On average')}</b> {tr('— за все 7 дней, включая пропущенные;', '— over all 7 days, including skipped ones;')} <b>{tr('в дни занятий', 'on study days')}</b> {tr('— только по дням, когда вы занимались. Для языка лучше 15 минут каждый день, чем час раз в неделю.', '— only on days you studied. For a language, 15 minutes every day is better than an hour once a week.')}</p>
                     </>}>
                         <div className="mb-2 grid grid-cols-3 gap-2 text-center">
-                            <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{formatMinutes(todayMinutes)}</p><p className="text-[10px] uppercase text-slate-400">сегодня</p></div>
-                            <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{formatMinutes(avg)}</p><p className="text-[10px] uppercase text-slate-400">в среднем/день</p></div>
-                            <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{formatMinutes(total)}</p><p className="text-[10px] uppercase text-slate-400">за неделю</p></div>
+                            <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{formatMinutes(todayMinutes)}</p><p className="text-[10px] uppercase text-slate-400">{tr('сегодня', 'today')}</p></div>
+                            <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{formatMinutes(avg)}</p><p className="text-[10px] uppercase text-slate-400">{tr('в среднем/день', 'avg/day')}</p></div>
+                            <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{formatMinutes(total)}</p><p className="text-[10px] uppercase text-slate-400">{tr('за неделю', 'this week')}</p></div>
                         </div>
                         <div className="relative flex h-24 items-end gap-1.5">
                             {avg > 0 && (
                                 <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-emerald-400/70" style={{ bottom: `${16 + (avg / max) * 56}px` }}>
-                                    <span className="absolute -top-2 left-0 rounded bg-white px-1 text-[10px] font-bold leading-none text-emerald-600 dark:bg-slate-800 dark:text-emerald-400">ср. {avg}</span>
+                                    <span className="absolute -top-2 left-0 rounded bg-white px-1 text-[10px] font-bold leading-none text-emerald-600 dark:bg-slate-800 dark:text-emerald-400">{tr('ср.', 'avg')} {avg}</span>
                                 </div>
                             )}
                             {week.map((d, i) => (
                                 <div key={i} className="flex flex-1 flex-col items-center gap-1">
                                     <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">{d.minutes || ''}</span>
                                     <div className={`w-full rounded-t ${i === week.length - 1 ? 'bg-emerald-500' : 'bg-emerald-300 dark:bg-emerald-700'}`} style={{ height: `${d.minutes ? Math.max(4, (d.minutes / max) * 56) : 0}px` }} />
-                                    <span className="text-[10px] text-slate-400">{i === week.length - 1 ? 'Сег' : WEEKDAYS[d.date.getDay()]}</span>
+                                    <span className="text-[10px] text-slate-400">{i === week.length - 1 ? tr('Сег', 'Today') : WEEKDAYS[d.date.getDay()]}</span>
                                 </div>
                             ))}
                         </div>
-                        {activeDays.length > 0 && activeDays.length < 7 && <p className="mt-1 text-xs text-slate-400">В дни занятий — в среднем {formatMinutes(avgActive)}.</p>}
+                        {activeDays.length > 0 && activeDays.length < 7 && <p className="mt-1 text-xs text-slate-400">{tr('В дни занятий — в среднем', 'On study days — average')} {formatMinutes(avgActive)}.</p>}
                     </Section>
                 );
             })()}
 
             {/* 4. Accuracy */}
-            <Section title="Точность вспоминания" info={<>
-                <p>Какую долю уже знакомых слов вы вспомнили с первой попытки за последние 2 недели («Вспомнил», «С трудом» или «Легко», а не «Не вспомнил»). Новые слова и повторные показы после ошибки не считаются.</p>
-                <p><b>Норма — 85–90%.</b> Ниже 80% — новых слов слишком много, повторения не успевают закрепиться: лучше снизить темп. Выше 95% — слова даются легко, можно брать больше новых.</p>
-                <p>Оценивайте себя честно: от оценки зависит, когда слово вернётся, и точность тоже.</p>
-            </>} aside={<span className="text-xs text-slate-400">за 2 недели</span>}>
+            <Section title={tr('Точность вспоминания', 'Recall accuracy')} info={<>
+                <p>{tr('Какую долю уже знакомых слов вы вспомнили с первой попытки за последние 2 недели («Вспомнил», «С трудом» или «Легко», а не «Не вспомнил»). Новые слова и повторные показы после ошибки не считаются.', 'The share of familiar words you recalled on the first try over the last 2 weeks (“Remembered”, “Hard” or “Easy”, not “Forgot”). New words and repeats after a mistake don\'t count.')}</p>
+                <p><b>{tr('Норма — 85–90%.', 'Healthy range: 85–90%.')}</b> {tr('Ниже 80% — новых слов слишком много, повторения не успевают закрепиться: лучше снизить темп. Выше 95% — слова даются легко, можно брать больше новых.', 'Below 80% — too many new words, reviews don\'t have time to stick: better slow down. Above 95% — words come easily, you can take on more new ones.')}</p>
+                <p>{tr('Оценивайте себя честно: от оценки зависит, когда слово вернётся, и точность тоже.', 'Rate yourself honestly: the rating decides when a word comes back — and the accuracy too.')}</p>
+            </>} aside={<span className="text-xs text-slate-400">{tr('за 2 недели', 'over 2 weeks')}</span>}>
                 {accuracy.total < 20 ? (
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Нужно хотя бы 20 повторений, чтобы оценить. Пока: {accuracy.total}.</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Нужно хотя бы 20 повторений, чтобы оценить. Пока:', 'At least 20 reviews are needed to estimate. So far:')} {accuracy.total}.</p>
                 ) : (
                     <>
                         <p className="text-sm text-slate-700 dark:text-slate-200">
-                            С первого раза: <b className={accuracy.share < 0.8 ? 'text-rose-600' : accuracy.share > 0.95 ? 'text-sky-600' : 'text-emerald-600'}>{pct(accuracy.share)}</b>
-                            <span className="text-slate-400"> · норма 85–90% · {accuracy.total} повторений</span>
+                            {tr('С первого раза:', 'First try:')} <b className={accuracy.share < 0.8 ? 'text-rose-600' : accuracy.share > 0.95 ? 'text-sky-600' : 'text-emerald-600'}>{pct(accuracy.share)}</b>
+                            <span className="text-slate-400"> {tr('· норма 85–90% ·', '· healthy 85–90% ·')} {accuracy.total} {tr('повторений', 'reviews')}</span>
                         </p>
                         {advice && (
                             <div className={`mt-2 rounded-xl px-3 py-2 text-sm ${advice.tone === 'low' ? 'bg-rose-50 text-rose-800 dark:bg-rose-900/20 dark:text-rose-200' : advice.tone === 'high' ? 'bg-sky-50 text-sky-800 dark:bg-sky-900/20 dark:text-sky-200' : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200'}`}>
                                 {advice.text}
                                 {advice.suggestNewPerDay !== undefined && advice.suggestNewPerDay !== settings.newPerDay && (
                                     <button onClick={() => onChangeSettings({ newPerDay: advice.suggestNewPerDay })} className="mt-1 block font-bold underline">
-                                        Сделать {advice.suggestNewPerDay} новых в день (сейчас {settings.newPerDay})
+                                        {tr('Сделать', 'Set')} {advice.suggestNewPerDay} {tr('новых в день (сейчас', 'new per day (now')} {settings.newPerDay})
                                     </button>
                                 )}
                             </div>
@@ -324,39 +325,39 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
             </Section>
 
             {/* 5. Forecast */}
-            <Section title="Повторения на неделю" info={<>
-                <p>Сколько уже изученных слов придёт на повторение в каждый из ближайших 7 дней. «Сег» включает всё, что накопилось раньше. Новые слова сюда не входят — они добавляются по дневному лимиту.</p>
-                <p><b>Красный столбик</b> — день, когда повторений больше вашего лимита. Лишнее перенесётся на следующие дни, а новые слова при большом завале встанут на паузу. Если таких дней много — уменьшите число новых слов или поднимите лимит повторений (⚙️ в «Занятии на сегодня»).</p>
-            </>} aside={<span className="text-xs text-slate-400">лимит {settings.reviewsPerDay}/день</span>}>
+            <Section title={tr('Повторения на неделю', 'Reviews this week')} info={<>
+                <p>{tr('Сколько уже изученных слов придёт на повторение в каждый из ближайших 7 дней. «Сег» включает всё, что накопилось раньше. Новые слова сюда не входят — они добавляются по дневному лимиту.', 'How many studied words come up for review on each of the next 7 days. “Today” includes everything that\'s piled up before. New words aren\'t included — they\'re added by the daily limit.')}</p>
+                <p><b>{tr('Красный столбик', 'A red bar')}</b> {tr('— день, когда повторений больше вашего лимита. Лишнее перенесётся на следующие дни, а новые слова при большом завале встанут на паузу. Если таких дней много — уменьшите число новых слов или поднимите лимит повторений (⚙️ в «Занятии на сегодня»).', '— a day with more reviews than your limit. The extra moves to the following days, and with a big backlog new words get paused. If there are many such days, reduce new words or raise the review limit (⚙️ in “Today\'s session”).')}</p>
+            </>} aside={<span className="text-xs text-slate-400">{tr('лимит', 'limit')} {settings.reviewsPerDay}{tr('/день', '/day')}</span>}>
                 <div className="flex h-20 items-end gap-1.5">
                     {forecast.map((f, i) => (
                         <div key={i} className="flex flex-1 flex-col items-center gap-1">
                             <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">{f.count || ''}</span>
                             <div className={`w-full rounded-t ${f.count > settings.reviewsPerDay ? 'bg-rose-400' : 'bg-indigo-400'}`} style={{ height: `${Math.max(f.count ? 4 : 0, (f.count / forecastMax) * 48)}px` }} />
-                            <span className="text-[10px] text-slate-400">{i === 0 ? 'Сег' : WEEKDAYS[f.date.getDay()]}</span>
+                            <span className="text-[10px] text-slate-400">{i === 0 ? tr('Сег', 'Today') : WEEKDAYS[f.date.getDay()]}</span>
                         </div>
                     ))}
                 </div>
                 {forecast.some(f => f.count > settings.reviewsPerDay) && (
-                    <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">Красные дни — больше дневного лимита: лишнее перенесётся, новые слова могут встать на паузу.</p>
+                    <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{tr('Красные дни — больше дневного лимита: лишнее перенесётся, новые слова могут встать на паузу.', 'Red days are over the daily limit: the extra moves on, and new words may get paused.')}</p>
                 )}
             </Section>
 
             {/* 6. Hard words */}
-            <Section title="Трудные слова" info={<>
-                <p>Слова, которые вы чаще всего забывали за последние 2 месяца (нажимали «Не вспомнил» хотя бы дважды).</p>
-                <p><b>«Потренировать»</b> — прогнать их сейчас вне плана: расписание повторений не меняется. Если слово упорно не запоминается, помогает свой пример: добавьте его через «Создать» вместе с фразой из жизни, или поставьте слово на паузу, если оно вам пока не нужно.</p>
+            <Section title={tr('Трудные слова', 'Hard words')} info={<>
+                <p>{tr('Слова, которые вы чаще всего забывали за последние 2 месяца (нажимали «Не вспомнил» хотя бы дважды).', 'Words you forgot most often over the last 2 months (pressed “Forgot” at least twice).')}</p>
+                <p><b>{tr('«Потренировать»', '“Practise”')}</b> {tr('— прогнать их сейчас вне плана: расписание повторений не меняется. Если слово упорно не запоминается, помогает свой пример: добавьте его через «Создать» вместе с фразой из жизни, или поставьте слово на паузу, если оно вам пока не нужно.', '— go through them now outside the plan: your review schedule doesn\'t change. If a word just won\'t stick, your own example helps: add it via “Create” with a phrase from your life, or pause the word if you don\'t need it yet.')}</p>
             </>} aside={hard.length > 0 ? (
-                <button onClick={() => onPracticeCards(hard.map(h => h.card))} className="text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-400">Потренировать →</button>
+                <button onClick={() => onPracticeCards(hard.map(h => h.card))} className="text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-400">{tr('Потренировать →', 'Practise →')}</button>
             ) : undefined}>
                 {hard.length === 0 ? (
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Пока нет слов, которые вы забывали больше одного раза. 👍</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Пока нет слов, которые вы забывали больше одного раза. 👍', 'No words you\'ve forgotten more than once yet. 👍')}</p>
                 ) : (
                     <ul className="space-y-1">
                         {hard.map(h => (
                             <li key={h.card.id} className="flex items-center justify-between gap-2 text-sm">
                                 <span className="min-w-0 truncate"><b className="text-slate-800 dark:text-white">{h.card.originalTerm}</b> <span className="text-slate-500">— {h.card.translation}</span></span>
-                                <span className="flex-shrink-0 text-xs text-rose-500">забыто {h.lapses}×</span>
+                                <span className="flex-shrink-0 text-xs text-rose-500">{tr('забыто', 'forgotten')} {h.lapses}×</span>
                             </li>
                         ))}
                     </ul>
@@ -365,10 +366,10 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
 
             {/* 7. Phrases & verbs */}
             {(scores.phrases.length > 0 || scores.verbs.length > 0) && (
-                <Section title="Фразы и глаголы" info={<>
-                    <p>Доля правильных ответов за 30 дней во «Фразах-шаблонах» (💬 по ситуациям) и в «Тренажёре спряжений» (🔤 по временам). Показаны темы, где было хотя бы 3 ответа; сверху — самые слабые.</p>
-                    <p>Красный — меньше 60%: стоит повторить правило или шаблоны этой ситуации. Жёлтый — 60–85%, зелёный — уверенно.</p>
-                </>} aside={<span className="text-xs text-slate-400">за 30 дней</span>}>
+                <Section title={tr('Фразы и глаголы', 'Phrases and verbs')} info={<>
+                    <p>{tr('Доля правильных ответов за 30 дней во «Фразах-шаблонах» (💬 по ситуациям) и в «Тренажёре спряжений» (🔤 по временам). Показаны темы, где было хотя бы 3 ответа; сверху — самые слабые.', 'Share of correct answers over 30 days in “Phrases” (💬 by situation) and “Verbs” (🔤 by tense). Shown are topics with at least 3 answers; the weakest on top.')}</p>
+                    <p>{tr('Красный — меньше 60%: стоит повторить правило или шаблоны этой ситуации. Жёлтый — 60–85%, зелёный — уверенно.', 'Red — under 60%: worth reviewing the rule or the templates for that situation. Yellow — 60–85%, green — confident.')}</p>
+                </>} aside={<span className="text-xs text-slate-400">{tr('за 30 дней', 'over 30 days')}</span>}>
                     <div className="space-y-1.5">
                         {[...scores.phrases.map(s => ({ ...s, icon: '💬' })), ...scores.verbs.map(s => ({ ...s, icon: '🔤' }))].map(s => (
                             <div key={s.icon + s.label} className="flex items-center gap-2 text-sm">

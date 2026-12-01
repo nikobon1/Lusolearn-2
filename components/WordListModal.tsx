@@ -5,6 +5,7 @@ import { normalizeTerm } from '../domain/frequencyDictionary';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { XIcon } from './Icons';
 
+import { tr } from '../lib/i18n';
 interface WordListModalProps {
     title: string;
     cards: Flashcard[];
@@ -63,13 +64,13 @@ const WordListModal: React.FC<WordListModalProps> = ({ title, cards, onClose, on
                 </div>
                 {onSetPaused && (
                     <div className="flex flex-wrap items-center gap-2">
-                        <button className={chip(tab === 'active')} onClick={() => setTab('active')}>В повторениях ({cards.length - pausedCount})</button>
-                        {pausedCount > 0 && <button className={chip(tab === 'paused')} onClick={() => setTab('paused')}>На паузе ({pausedCount})</button>}
+                        <button className={chip(tab === 'active')} onClick={() => setTab('active')}>{tr('В повторениях (', 'In reviews (')}{cards.length - pausedCount})</button>
+                        {pausedCount > 0 && <button className={chip(tab === 'paused')} onClick={() => setTab('paused')}>{tr('На паузе (', 'Paused (')}{pausedCount})</button>}
                         <button
                             onClick={() => { setSelecting(v => !v); setSelected(new Set()); }}
                             className="ml-auto rounded-full px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/30"
                         >
-                            {selecting ? 'Отмена' : 'Выбрать'}
+                            {selecting ? tr('Отмена', 'Cancel') : tr('Выбрать', 'Select')}
                         </button>
                     </div>
                 )}
@@ -77,24 +78,24 @@ const WordListModal: React.FC<WordListModalProps> = ({ title, cards, onClose, on
                     <div className="space-y-2">
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                             {tab === 'active'
-                                ? 'Слова на паузе сохраняют прогресс, но не попадаются в плане, повторениях и тренировке. Вернуть можно в любой момент.'
-                                : 'Выберите слова, которые снова нужно повторять.'}
+                                ? tr('Слова на паузе сохраняют прогресс, но не попадаются в плане, повторениях и тренировке. Вернуть можно в любой момент.', 'Paused words keep their progress but don\'t show up in the plan, reviews or practice. You can bring them back any time.')
+                                : tr('Выберите слова, которые снова нужно повторять.', 'Choose the words to review again.')}
                         </p>
                         <div className="flex flex-wrap gap-2">
                             {tab === 'active' && rare.length > 0 && (
                                 <button onClick={() => setSelected(new Set(rare.map(c => c.id)))} className={chip(false)}>
-                                    Выбрать редкие (не из частотного словаря) · {rare.length}
+                                    {tr('Выбрать редкие (не из частотного словаря) ·', 'Select rare ones (not in the frequency list) ·')} {rare.length}
                                 </button>
                             )}
-                            <button onClick={() => setSelected(new Set(shown.map(c => c.id)))} className={chip(false)}>Выбрать все · {shown.length}</button>
-                            {selected.size > 0 && <button onClick={() => setSelected(new Set())} className={chip(false)}>Снять выбор</button>}
+                            <button onClick={() => setSelected(new Set(shown.map(c => c.id)))} className={chip(false)}>{tr('Выбрать все ·', 'Select all ·')} {shown.length}</button>
+                            {selected.size > 0 && <button onClick={() => setSelected(new Set())} className={chip(false)}>{tr('Снять выбор', 'Clear selection')}</button>}
                         </div>
                     </div>
                 )}
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-slate-50 dark:bg-slate-900">
                 {shown.length === 0 ? (
-                    <p className="text-center text-slate-400 mt-10">Список пуст.</p>
+                    <p className="text-center text-slate-400 mt-10">{tr('Список пуст.', 'The list is empty.')}</p>
                 ) : (
                     shown.map(card => {
                         const rank = rankOf(card);
@@ -116,9 +117,9 @@ const WordListModal: React.FC<WordListModalProps> = ({ title, cards, onClose, on
                                 </div>
                                 {ranks && (rank !== null
                                     ? <span className="font-mono text-[10px] text-slate-400">#{rank}</span>
-                                    : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-700 dark:text-slate-300">редкое</span>)}
+                                    : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-700 dark:text-slate-300">{tr('редкое', 'rare')}</span>)}
                                 {card.interval > 0 ? (
-                                    <span className="px-2 py-1 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold rounded-full">{card.interval}д</span>
+                                    <span className="px-2 py-1 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold rounded-full">{card.interval}{tr('д', 'd')}</span>
                                 ) : (
                                     <span className="px-2 py-1 bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold rounded-full">New</span>
                                 )}
@@ -130,7 +131,7 @@ const WordListModal: React.FC<WordListModalProps> = ({ title, cards, onClose, on
             {selecting && selected.size > 0 && (
                 <div className="border-t border-slate-100 p-3 dark:border-slate-700">
                     <button onClick={apply} disabled={busy} className="w-full rounded-xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
-                        {tab === 'active' ? `Поставить на паузу · ${selected.size}` : `Вернуть в повторения · ${selected.size}`}
+                        {tab === 'active' ? tr(`Поставить на паузу · ${selected.size}`, `Pause · ${selected.size}`) : tr(`Вернуть в повторения · ${selected.size}`, `Back to reviews · ${selected.size}`)}
                     </button>
                 </div>
             )}

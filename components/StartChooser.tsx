@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { Topic } from '../domain/frequencyDictionary';
 
+import { tr } from '../lib/i18n';
 export type StartChoice =
     | { kind: 'basics' }
     | { kind: 'situation'; topic: Topic }
@@ -9,14 +10,14 @@ export type StartChoice =
     | { kind: 'lessons' };
 
 const SITUATIONS: { topic: Topic; label: string; emoji: string }[] = [
-    { topic: 'food', label: 'Кафе и еда', emoji: '☕' },
-    { topic: 'shop', label: 'Магазин и деньги', emoji: '🛒' },
-    { topic: 'transport', label: 'Транспорт и город', emoji: '🚌' },
-    { topic: 'health', label: 'Врач и аптека', emoji: '💊' },
-    { topic: 'admin', label: 'Документы и работа', emoji: '📄' },
-    { topic: 'home', label: 'Дом и жильё', emoji: '🏠' },
-    { topic: 'social', label: 'Общение и вежливость', emoji: '💬' },
-    { topic: 'time', label: 'Время и погода', emoji: '🌤️' },
+    { topic: 'food', label: tr('Кафе и еда', 'Café and food'), emoji: '☕' },
+    { topic: 'shop', label: tr('Магазин и деньги', 'Shop and money'), emoji: '🛒' },
+    { topic: 'transport', label: tr('Транспорт и город', 'Transport and city'), emoji: '🚌' },
+    { topic: 'health', label: tr('Врач и аптека', 'Doctor and pharmacy'), emoji: '💊' },
+    { topic: 'admin', label: tr('Документы и работа', 'Documents and work'), emoji: '📄' },
+    { topic: 'home', label: tr('Дом и жильё', 'Home and housing'), emoji: '🏠' },
+    { topic: 'social', label: tr('Общение и вежливость', 'Social and politeness'), emoji: '💬' },
+    { topic: 'time', label: tr('Время и погода', 'Time and weather'), emoji: '🌤️' },
 ];
 
 const Option: React.FC<{ emoji: string; title: string; text: string; badge?: string; open?: boolean; onClick: () => void; children?: React.ReactNode }> = ({ emoji, title, text, badge, open, onClick, children }) => (
@@ -40,8 +41,8 @@ const StartChooser: React.FC<{ onPick: (choice: StartChoice) => void }> = ({ onP
     const [open, setOpen] = useState<'situation' | 'own' | null>(null);
     return (
         <div className="space-y-2">
-            <Option emoji="🎯" title="Самые нужные слова" badge="для нуля" text="Частотный словарь: от самых частых слов к редким, с уклоном в быт." onClick={() => onPick({ kind: 'basics' })} />
-            <Option emoji="🧭" title="Конкретная ситуация" text="Нужно срочно: кафе, магазин, врач, документы… Слова темы + готовые фразы." open={open === 'situation'} onClick={() => setOpen(open === 'situation' ? null : 'situation')}>
+            <Option emoji="🎯" title={tr('Самые нужные слова', 'The most useful words')} badge={tr('для нуля', 'for beginners')} text={tr('Частотный словарь: от самых частых слов к редким, с уклоном в быт.', 'Frequency dictionary: from the most common words to rarer ones, with an everyday focus.')} onClick={() => onPick({ kind: 'basics' })} />
+            <Option emoji="🧭" title={tr('Конкретная ситуация', 'A specific situation')} text={tr('Нужно срочно: кафе, магазин, врач, документы… Слова темы + готовые фразы.', 'Need it urgently: café, shop, doctor, paperwork… Topic words + ready-made phrases.')} open={open === 'situation'} onClick={() => setOpen(open === 'situation' ? null : 'situation')}>
                 <div className="grid grid-cols-2 gap-2">
                     {SITUATIONS.map(s => (
                         <button key={s.topic} onClick={() => onPick({ kind: 'situation', topic: s.topic })} className="rounded-xl bg-white px-3 py-2 text-left text-sm font-bold text-slate-700 shadow-sm hover:bg-emerald-50 dark:bg-slate-700 dark:text-slate-200">
@@ -50,11 +51,11 @@ const StartChooser: React.FC<{ onPick: (choice: StartChoice) => void }> = ({ onP
                     ))}
                 </div>
             </Option>
-            <Option emoji="📈" title="Я уже знаю основы" text="Проверка за 2 минуты: отметим знакомые слова и начнём с первого пробела." onClick={() => onPick({ kind: 'placement' })} />
-            <Option emoji="📚" title="Свои материалы" text="Учебник, курс, сериал — добавьте свои слова, текст или видео." open={open === 'own'} onClick={() => setOpen(open === 'own' ? null : 'own')}>
+            <Option emoji="📈" title={tr('Я уже знаю основы', 'I already know the basics')} text={tr('Проверка за 2 минуты: отметим знакомые слова и начнём с первого пробела.', 'A 2-minute check: we\'ll mark the words you know and start from your first gap.')} onClick={() => onPick({ kind: 'placement' })} />
+            <Option emoji="📚" title={tr('Свои материалы', 'My own materials')} text={tr('Учебник, курс, сериал — добавьте свои слова, текст или видео.', 'A textbook, a course, a TV series — add your own words, text or video.')} open={open === 'own'} onClick={() => setOpen(open === 'own' ? null : 'own')}>
                 <div className="grid grid-cols-2 gap-2">
-                    <button onClick={() => onPick({ kind: 'create' })} className="rounded-xl bg-white px-3 py-2 text-left text-sm font-bold text-slate-700 shadow-sm hover:bg-emerald-50 dark:bg-slate-700 dark:text-slate-200">➕ Слова или текст</button>
-                    <button onClick={() => onPick({ kind: 'lessons' })} className="rounded-xl bg-white px-3 py-2 text-left text-sm font-bold text-slate-700 shadow-sm hover:bg-emerald-50 dark:bg-slate-700 dark:text-slate-200">🎬 Видео по расшифровке</button>
+                    <button onClick={() => onPick({ kind: 'create' })} className="rounded-xl bg-white px-3 py-2 text-left text-sm font-bold text-slate-700 shadow-sm hover:bg-emerald-50 dark:bg-slate-700 dark:text-slate-200">{tr('➕ Слова или текст', '➕ Words or text')}</button>
+                    <button onClick={() => onPick({ kind: 'lessons' })} className="rounded-xl bg-white px-3 py-2 text-left text-sm font-bold text-slate-700 shadow-sm hover:bg-emerald-50 dark:bg-slate-700 dark:text-slate-200">{tr('🎬 Видео по расшифровке', '🎬 Video from a transcript')}</button>
                 </div>
             </Option>
         </div>

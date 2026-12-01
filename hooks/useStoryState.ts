@@ -3,6 +3,7 @@ import { Flashcard, SavedStory, ViewState } from '../types';
 import { notifyInfo } from '../lib/notifications';
 import { normalizeFrequency } from '../domain/frequency';
 
+import { tr } from '../lib/i18n';
 export const useStoryState = (
     cards: Flashcard[],
     setView: (v: ViewState) => void,
@@ -25,7 +26,7 @@ export const useStoryState = (
         }
 
         if (pool.length < config.count) {
-            notifyInfo('Недостаточно слов для генерации истории.');
+            notifyInfo(tr('Недостаточно слов для генерации истории.', 'Not enough words to generate a story.'));
             return;
         }
 

@@ -8,7 +8,9 @@ import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { PRACTICE_MODES, ModeStatusBadge, modeStatus } from './practiceModes';
 import type { RouteStep } from '../domain/todayRoute';
 import { PlayIcon } from './Icons';
+import LanguageSwitch from './LanguageSwitch';
 
+import { tr } from '../lib/i18n';
 interface LayoutProps {
     children: React.ReactNode;
     view: ViewState;
@@ -81,24 +83,20 @@ const Layout: React.FC<LayoutProps> = ({
                 </div>
 
                 <nav className="mt-2 flex flex-1 flex-col px-4">
-                    <p className="px-4 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Учёба</p>
+                    <p className="px-4 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr('Учёба', 'Study')}</p>
                     <div className="space-y-1">
                         <button onClick={() => setView(ViewState.Dashboard)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${view === ViewState.Dashboard ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                            <HomeIcon className="h-5 w-5" /> Главная
-                        </button>
+                            <HomeIcon className="h-5 w-5" /> {tr('Главная', 'Home')}</button>
                         <button onClick={handleStudyOpen} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${view === ViewState.Study ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                            <TrophyIcon className="h-5 w-5" /> Учить
-                            {dueCount > 0 && <span className="ml-auto rounded-full bg-rose-500 px-1.5 text-[10px] text-white">{dueCount}</span>}
+                            <TrophyIcon className="h-5 w-5" /> {tr('Учить', 'Review')}{dueCount > 0 && <span className="ml-auto rounded-full bg-rose-500 px-1.5 text-[10px] text-white">{dueCount}</span>}
                         </button>
                         <button onClick={() => setView(ViewState.Frequency)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${view === ViewState.Frequency ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                            <TargetIcon className="h-5 w-5" /> С нуля
-                        </button>
+                            <TargetIcon className="h-5 w-5" /> {tr('С нуля', 'From zero')}</button>
                         <button onClick={() => setView(ViewState.Create)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${view === ViewState.Create ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                            <PlusIcon className="h-5 w-5" /> Создать
-                        </button>
+                            <PlusIcon className="h-5 w-5" /> {tr('Создать', 'Create')}</button>
                     </div>
 
-                    <p className="mt-5 px-4 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Практика</p>
+                    <p className="mt-5 px-4 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr('Практика', 'Practice')}</p>
                     <div className="space-y-1">
                         {PRACTICE_MODES.map(mode => {
                             const Icon = mode.icon;
@@ -110,26 +108,23 @@ const Layout: React.FC<LayoutProps> = ({
                             );
                         })}
                         <button onClick={() => setView(ViewState.Lessons)} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 transition-all ${view === ViewState.Lessons ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                            <PlayIcon className="h-5 w-5" /> Видеоуроки
-                        </button>
+                            <PlayIcon className="h-5 w-5" /> {tr('Видеоуроки', 'Video lessons')}</button>
                     </div>
 
                     <div className="mt-auto space-y-2 border-t border-slate-100 pt-4 dark:border-slate-700">
                         {installButton && (
                             <button onClick={handleInstall} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-emerald-600 transition-all hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20">
-                                <span className="w-5 text-center">📲</span> Установить приложение
-                            </button>
+                                <span className="w-5 text-center">📲</span> {tr('Установить приложение', 'Install the app')}</button>
                         )}
                         <button onClick={onShowHelp} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-500 transition-all hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-current text-[11px] font-bold">?</span> Как это работает
-                        </button>
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-current text-[11px] font-bold">?</span> {tr('Как это работает', 'How it works')}</button>
+                        <LanguageSwitch className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-500 transition-all hover:bg-slate-50 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-700" />
                         <button onClick={toggleTheme} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-500 transition-all hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700">
                             {theme === 'dark' ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
-                            {theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+                            {theme === 'dark' ? tr('Светлая тема', 'Light theme') : tr('Тёмная тема', 'Dark theme')}
                         </button>
                         <button onClick={onLogout} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-rose-500 transition-all hover:bg-rose-50 dark:hover:bg-rose-900/20">
-                            Выйти
-                        </button>
+                            {tr('Выйти', 'Sign out')}</button>
                     </div>
                 </nav>
 
@@ -151,7 +146,7 @@ const Layout: React.FC<LayoutProps> = ({
                     <div className="mx-auto grid max-w-md grid-cols-5 items-end rounded-[28px] border border-slate-200 bg-white/95 px-2 py-2 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] backdrop-blur dark:border-slate-700 dark:bg-slate-800/95">
                         <button onClick={() => handleViewChange(ViewState.Dashboard)} className={`flex flex-col items-center gap-1 rounded-2xl px-2 py-2 transition-colors ${view === ViewState.Dashboard ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
                             <HomeIcon className="h-5 w-5" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">Главная</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">{tr('Главная', 'Home')}</span>
                         </button>
 
                         <button onClick={handleStudyOpen} className={`relative flex flex-col items-center gap-1 rounded-2xl px-2 py-2 transition-colors ${view === ViewState.Study ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
@@ -159,24 +154,24 @@ const Layout: React.FC<LayoutProps> = ({
                                 <TrophyIcon className="h-5 w-5" />
                                 {dueCount > 0 && <span className="absolute -right-2 -top-2 min-w-[18px] rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-[18px] text-white">{dueCount}</span>}
                             </span>
-                            <span className="text-[10px] font-bold uppercase tracking-wider">Учить</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">{tr('Учить', 'Review')}</span>
                         </button>
 
                         <button onClick={() => handleViewChange(ViewState.Create)} className="flex flex-col items-center gap-1 rounded-2xl px-2 py-1 text-slate-500 transition-colors hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400">
                             <span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-lg transition-transform active:scale-95 ${view === ViewState.Create ? 'bg-emerald-700' : 'bg-emerald-600'}`}>
                                 <PlusIcon className="h-6 w-6" />
                             </span>
-                            <span className="text-[10px] font-bold uppercase tracking-wider">Создать</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">{tr('Создать', 'Create')}</span>
                         </button>
 
                         <button onClick={() => handleViewChange(ViewState.Frequency)} className={`flex flex-col items-center gap-1 rounded-2xl px-2 py-2 transition-colors ${view === ViewState.Frequency ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
                             <TargetIcon className="h-5 w-5" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">С нуля</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">{tr('С нуля', 'From zero')}</span>
                         </button>
 
                         <button onClick={() => setShowMobileMenu(true)} className={`flex flex-col items-center gap-1 rounded-2xl px-2 py-2 transition-colors ${showMobileMenu || view === ViewState.Lessons || view === ViewState.Conjugation || view === ViewState.Phrases || view === ViewState.Dialogues || view === ViewState.StoryList || view === ViewState.Story ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
                             <SettingsIcon className="h-5 w-5" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">Ещё</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">{tr('Ещё', 'More')}</span>
                         </button>
                     </div>
                 </nav>
@@ -187,7 +182,7 @@ const Layout: React.FC<LayoutProps> = ({
                             {installButton && (
                                 <button onClick={handleInstall} className="mb-1 flex w-full items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-left text-emerald-700 transition-colors dark:bg-emerald-900/30 dark:text-emerald-300">
                                     <span className="w-5 text-center">📲</span>
-                                    <span className="font-bold">Установить приложение</span>
+                                    <span className="font-bold">{tr('Установить приложение', 'Install the app')}</span>
                                 </button>
                             )}
                             {PRACTICE_MODES.map(mode => {
@@ -203,19 +198,20 @@ const Layout: React.FC<LayoutProps> = ({
                             })}
                             <button onClick={() => handleViewChange(ViewState.Lessons)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
                                 <PlayIcon className="h-5 w-5" />
-                                <span className="font-semibold">Видеоуроки</span>
+                                <span className="font-semibold">{tr('Видеоуроки', 'Video lessons')}</span>
                             </button>
                             <button onClick={() => { setShowMobileMenu(false); onShowHelp(); }} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
                                 <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-current text-[11px] font-bold">?</span>
-                                <span className="font-semibold">Как это работает</span>
+                                <span className="font-semibold">{tr('Как это работает', 'How it works')}</span>
                             </button>
+                            <LanguageSwitch onDone={() => setShowMobileMenu(false)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700" />
                             <button onClick={handleThemeToggle} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
                                 {theme === 'dark' ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
-                                <span className="font-semibold">{theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}</span>
+                                <span className="font-semibold">{theme === 'dark' ? tr('Светлая тема', 'Light theme') : tr('Тёмная тема', 'Dark theme')}</span>
                             </button>
                             <button onClick={handleLogout} className="mt-1 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-rose-500 transition-colors hover:bg-rose-50 dark:hover:bg-rose-900/20">
                                 <XIcon className="h-5 w-5" />
-                                <span className="font-semibold">Выйти</span>
+                                <span className="font-semibold">{tr('Выйти', 'Sign out')}</span>
                             </button>
                         </div>
                     </div>
@@ -225,13 +221,13 @@ const Layout: React.FC<LayoutProps> = ({
             {showIosHint && (
                 <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => setShowIosHint(false)}>
                     <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl dark:bg-slate-800" onClick={(e) => e.stopPropagation()}>
-                        <h3 className="mb-3 text-lg font-bold text-slate-800 dark:text-white">Установить на iPhone</h3>
+                        <h3 className="mb-3 text-lg font-bold text-slate-800 dark:text-white">{tr('Установить на iPhone', 'Install on iPhone')}</h3>
                         <ol className="mb-4 list-decimal space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
-                            <li>Откройте сайт в <b>Safari</b>.</li>
-                            <li>Нажмите кнопку <b>«Поделиться»</b> (квадрат со стрелкой вверх).</li>
-                            <li>Выберите <b>«На экран „Домой“»</b> и нажмите «Добавить».</li>
+                            <li>{tr('Откройте сайт в', 'Open the site in')} <b>Safari</b>.</li>
+                            <li>{tr('Нажмите кнопку', 'Tap the')} <b>{tr('«Поделиться»', '“Share”')}</b> {tr('(квадрат со стрелкой вверх).', 'button (a square with an arrow pointing up).')}</li>
+                            <li>{tr('Выберите', 'Choose')} <b>{tr('«На экран „Домой“»', '“Add to Home Screen”')}</b> {tr('и нажмите «Добавить».', 'and tap “Add”.')}</li>
                         </ol>
-                        <button onClick={() => setShowIosHint(false)} className="w-full rounded-xl bg-emerald-600 py-3 font-bold text-white">Понятно</button>
+                        <button onClick={() => setShowIosHint(false)} className="w-full rounded-xl bg-emerald-600 py-3 font-bold text-white">{tr('Понятно', 'Got it')}</button>
                     </div>
                 </div>
             )}

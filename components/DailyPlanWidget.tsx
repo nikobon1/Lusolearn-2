@@ -6,6 +6,7 @@ import { CheckCircleIcon, SettingsIcon, TargetIcon } from './Icons';
 import { RouteStep, nextStep, routeDone } from '../domain/todayRoute';
 import { CEFR_LEVELS, CefrLevel } from '../domain/reviewExercise';
 
+import { tr } from '../lib/i18n';
 interface Props {
     summary: PlanSummary;
     settings: PlanSettings;
@@ -43,9 +44,8 @@ const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings,
         <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
             <div className="mb-4 flex items-center justify-between">
                 <h3 className="flex items-center gap-2 font-bold text-slate-800 dark:text-white">
-                    <TargetIcon className="h-5 w-5 text-emerald-600 dark:text-emerald-400" /> Занятие на сегодня
-                </h3>
-                <button onClick={() => setShowSettings(v => !v)} className={`flex h-8 w-8 items-center justify-center rounded-full ${showSettings ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300'}`} title="Настройки плана">
+                    <TargetIcon className="h-5 w-5 text-emerald-600 dark:text-emerald-400" /> {tr('Занятие на сегодня', 'Today\'s session')}</h3>
+                <button onClick={() => setShowSettings(v => !v)} className={`flex h-8 w-8 items-center justify-center rounded-full ${showSettings ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300'}`} title={tr('Настройки плана', 'Plan settings')}>
                     <SettingsIcon className="h-4 w-4" />
                 </button>
             </div>
@@ -53,15 +53,15 @@ const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings,
             {showSettings && (
                 <div className="mb-4 space-y-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-700/40">
                     <div>
-                        <p className="mb-1 text-xs font-bold text-slate-500 dark:text-slate-400">Новых слов в день</p>
+                        <p className="mb-1 text-xs font-bold text-slate-500 dark:text-slate-400">{tr('Новых слов в день', 'New words per day')}</p>
                         <Chips options={NEW_PER_DAY_OPTIONS} value={settings.newPerDay} onChange={n => onChangeSettings({ newPerDay: n })} />
                     </div>
                     <div>
-                        <p className="mb-1 text-xs font-bold text-slate-500 dark:text-slate-400">Повторений в день (максимум)</p>
+                        <p className="mb-1 text-xs font-bold text-slate-500 dark:text-slate-400">{tr('Повторений в день (максимум)', 'Reviews per day (maximum)')}</p>
                         <Chips options={REVIEWS_PER_DAY_OPTIONS} value={settings.reviewsPerDay} onChange={n => onChangeSettings({ reviewsPerDay: n })} />
                     </div>
                     <div>
-                        <p className="mb-1 text-xs font-bold text-slate-500 dark:text-slate-400">Мой уровень (для упражнений с пропуском)</p>
+                        <p className="mb-1 text-xs font-bold text-slate-500 dark:text-slate-400">{tr('Мой уровень (для упражнений с пропуском)', 'My level (for fill-in-the-gap exercises)')}</p>
                         <div className="flex flex-wrap gap-1">
                             {CEFR_LEVELS.map(lvl => (
                                 <button key={lvl} onClick={() => onChangeSettings({ level: lvl as CefrLevel })} className={`h-8 min-w-[2.5rem] rounded-lg px-2 text-sm font-bold ${settings.level === lvl ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300'}`}>
@@ -71,8 +71,7 @@ const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings,
                         </div>
                     </div>
                     <p className="text-[11px] leading-snug text-slate-400">
-                        Каждое новое слово даёт ещё 5–8 повторений в ближайшие недели. Для начала разумно 5–10 новых в день.
-                    </p>
+                        {tr('Каждое новое слово даёт ещё 5–8 повторений в ближайшие недели. Для начала разумно 5–10 новых в день.', 'Each new word brings 5–8 more reviews over the next weeks. 5–10 new words a day is a sensible start.')}</p>
                 </div>
             )}
 
@@ -93,7 +92,7 @@ const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings,
                                     <span className={`block text-sm font-bold ${step.done ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-white'}`}>{step.title}</span>
                                     <span className="block text-xs text-slate-500 dark:text-slate-400">{step.detail}</span>
                                 </span>
-                                {!step.done && !step.skipped && step.minutes > 0 && <span className="flex-shrink-0 text-xs text-slate-400">~{step.minutes} мин</span>}
+                                {!step.done && !step.skipped && step.minutes > 0 && <span className="flex-shrink-0 text-xs text-slate-400">~{step.minutes} {tr('мин', 'min')}</span>}
                             </button>
                         </li>
                     );
@@ -102,33 +101,31 @@ const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings,
 
             {summary.newPaused && (
                 <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-                    Накопилось {summary.totalDue} повторений — пока их больше {BACKLOG_PAUSE_THRESHOLD}, новые слова на паузе. Разберём завал за несколько дней.
-                </p>
+                    {tr('Накопилось', 'There are')} {summary.totalDue} {tr('повторений — пока их больше', 'reviews piled up — while there are more than')} {BACKLOG_PAUSE_THRESHOLD}{tr(', новые слова на паузе. Разберём завал за несколько дней.', ', new words are paused. We\'ll clear the backlog over a few days.')}</p>
             )}
 
             {done ? (
                 <div className="mt-4 space-y-2 rounded-xl bg-emerald-50 px-3 py-3 dark:bg-emerald-900/20">
                     <p className="flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-                        <CheckCircleIcon className="h-5 w-5" /> На сегодня всё! 🎉
-                    </p>
+                        <CheckCircleIcon className="h-5 w-5" /> {tr('На сегодня всё! 🎉', 'All done for today! 🎉')}</p>
                     <div className="flex flex-wrap gap-2">
-                        {summary.backlogBeyondLimit > 0 && <button onClick={onStart} className="rounded-lg bg-white px-3 py-1 text-xs font-bold text-emerald-700 shadow-sm dark:bg-emerald-900/40 dark:text-emerald-300">Ещё порция повторений</button>}
+                        {summary.backlogBeyondLimit > 0 && <button onClick={onStart} className="rounded-lg bg-white px-3 py-1 text-xs font-bold text-emerald-700 shadow-sm dark:bg-emerald-900/40 dark:text-emerald-300">{tr('Ещё порция повторений', 'Another batch of reviews')}</button>}
                         {next?.optional && <button onClick={() => onStep(next)} className="rounded-lg bg-white px-3 py-1 text-xs font-bold text-emerald-700 shadow-sm dark:bg-emerald-900/40 dark:text-emerald-300">{next.title}</button>}
-                        <button onClick={onMorePhrases} className="rounded-lg bg-white px-3 py-1 text-xs font-bold text-emerald-700 shadow-sm dark:bg-emerald-900/40 dark:text-emerald-300">Ещё фразы</button>
+                        <button onClick={onMorePhrases} className="rounded-lg bg-white px-3 py-1 text-xs font-bold text-emerald-700 shadow-sm dark:bg-emerald-900/40 dark:text-emerald-300">{tr('Ещё фразы', 'More phrases')}</button>
                     </div>
                 </div>
             ) : (
                 <button onClick={() => next && onStep(next)} className="mt-4 flex w-full items-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-left font-bold text-white shadow-lg transition-colors hover:bg-emerald-700">
                     <span className="min-w-0 flex-1 leading-tight">
-                        <span className="block text-[11px] font-semibold uppercase tracking-wider text-emerald-100">{started ? 'Продолжить' : 'Начать'}</span>
+                        <span className="block text-[11px] font-semibold uppercase tracking-wider text-emerald-100">{started ? tr('Продолжить', 'Continue') : tr('Начать', 'Start')}</span>
                         <span className="block">{next!.title}</span>
                     </span>
-                    {minutesLeft > 0 && <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold">~{minutesLeft} мин</span>}
+                    {minutesLeft > 0 && <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold">~{minutesLeft} {tr('мин', 'min')}</span>}
                     <span className="hidden flex-shrink-0 text-xl leading-none min-[400px]:inline">→</span>
                 </button>
             )}
             {summary.backlogBeyondLimit > 0 && !done && (
-                <p className="mt-2 text-center text-[11px] text-slate-400">Ещё {summary.backlogBeyondLimit} повторений подождут следующих дней — так завал разойдётся равномерно</p>
+                <p className="mt-2 text-center text-[11px] text-slate-400">{tr('Ещё', 'Another')} {summary.backlogBeyondLimit} {tr('повторений подождут следующих дней — так завал разойдётся равномерно', 'reviews will wait for the next days — so the backlog spreads out evenly')}</p>
             )}
         </div>
     );

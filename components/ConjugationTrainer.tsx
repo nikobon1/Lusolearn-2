@@ -11,6 +11,7 @@ import { CheckCircleIcon, GridIcon, LoaderIcon, XIcon } from './Icons';
 import type { PracticeLog } from '../hooks/usePracticeLog';
 import type { PracticeVerdict } from '../domain/practiceLog';
 
+import { tr } from '../lib/i18n';
 interface Props {
     cards: Flashcard[];
     practice: PracticeLog;
@@ -215,14 +216,13 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
             <div className="flex-1 overflow-y-auto p-4 md:p-8">
                 <div className="mx-auto max-w-2xl space-y-5">
                     <header>
-                        <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">Спряжения</h2>
+                        <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">{tr('Спряжения', 'Verb forms')}</h2>
                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                            Сначала правило, потом практика. Формы — европейский португальский.
-                        </p>
+                            {tr('Сначала правило, потом практика. Формы — европейский португальский.', 'Rule first, then practice. Forms are European Portuguese.')}</p>
                     </header>
 
                     <div className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-                        {([['theory', 'Теория'], ['practice', 'Практика']] as const).map(([id, label]) => (
+                        {([['theory', tr('Теория', 'Theory')], ['practice', tr('Практика', 'Practice')]] as const).map(([id, label]) => (
                             <button key={id} onClick={() => setTab(id)} className={`flex-1 rounded-lg py-2 text-sm font-bold transition-colors ${tab === id ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-700 dark:text-indigo-300' : 'text-slate-500 dark:text-slate-400'}`}>
                                 {label}
                             </button>
@@ -233,22 +233,21 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
                         <ConjugationTheory openId={theoryOpen} onOpen={setTheoryOpen} onPractice={practiceTense} />
                     ) : (<>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
-                        Впишите нужную форму глагола. Самые частые глаголы и ваши ошибки попадаются чаще.
-                    </p>
+                        {tr('Впишите нужную форму глагола. Самые частые глаголы и ваши ошибки попадаются чаще.', 'Type the right verb form. The most common verbs and your mistakes come up more often.')}</p>
 
                     <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Какие глаголы</p>
+                        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{tr('Какие глаголы', 'Which verbs')}</p>
                         <div className="flex flex-wrap gap-1.5">
-                            {([10, 25, 50, 100] as const).map(n => <Chip key={n} active={source === n} onClick={() => setSource(n)}>Топ-{n}</Chip>)}
-                            <Chip active={source === 'mine'} onClick={() => setSource('mine')} disabled={myVerbs.length === 0}>Мои глаголы ({myVerbs.length})</Chip>
+                            {([10, 25, 50, 100] as const).map(n => <Chip key={n} active={source === n} onClick={() => setSource(n)}>{tr('Топ-', 'Top ')}{n}</Chip>)}
+                            <Chip active={source === 'mine'} onClick={() => setSource('mine')} disabled={myVerbs.length === 0}>{tr('Мои глаголы (', 'My verbs (')}{myVerbs.length})</Chip>
                         </div>
                         <p className="text-xs text-slate-400">
-                            {dictionary === null ? 'Загружаем словарь…' : selectedVerbs.slice(0, 12).map(v => v.infinitive).join(', ') + (selectedVerbs.length > 12 ? '…' : '')}
+                            {dictionary === null ? tr('Загружаем словарь…', 'Loading the dictionary…') : selectedVerbs.slice(0, 12).map(v => v.infinitive).join(', ') + (selectedVerbs.length > 12 ? '…' : '')}
                         </p>
                     </section>
 
                     <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Времена</p>
+                        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{tr('Времена', 'Tenses')}</p>
                         <div className="grid gap-2 sm:grid-cols-2">
                             {TENSES.map(t => (
                                 <button key={t} onClick={() => toggleTense(t)} className={`rounded-xl border-2 px-3 py-2 text-left transition-colors ${tenses.has(t) ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' : 'border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700'}`}>
@@ -257,18 +256,17 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
                                 </button>
                             ))}
                         </div>
-                        <p className="text-xs text-slate-400">Для начала — только Presente. Добавляйте прошедшее, когда настоящее станет лёгким.</p>
+                        <p className="text-xs text-slate-400">{tr('Для начала — только Presente. Добавляйте прошедшее, когда настоящее станет лёгким.', 'Start with Presente only. Add past tenses once the present feels easy.')}</p>
                     </section>
 
                     <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-                        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Сколько заданий</p>
+                        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{tr('Сколько заданий', 'How many exercises')}</p>
                         <div className="flex gap-1.5">{COUNTS.map(n => <Chip key={n} active={count === n} onClick={() => setCount(n)}>{n}</Chip>)}</div>
                     </section>
 
                     <button onClick={() => start()} disabled={!dictionary || selectedVerbs.length === 0 || preparing}
                         className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 py-4 text-lg font-bold text-white shadow-lg hover:bg-indigo-700 disabled:opacity-50">
-                        {preparing ? <LoaderIcon className="h-5 w-5 animate-spin" /> : <GridIcon className="h-5 w-5" />} Начать
-                    </button>
+                        {preparing ? <LoaderIcon className="h-5 w-5 animate-spin" /> : <GridIcon className="h-5 w-5" />} {tr('Начать', 'Start')}</button>
                     </>)}
                 </div>
             </div>
@@ -285,8 +283,8 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
                 <div className="mx-auto max-w-2xl space-y-5">
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-800">
                         <CheckCircleIcon className="mx-auto mb-2 h-10 w-10 text-indigo-500" />
-                        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Правильно: {correct} из {results.length}</h2>
-                        {almost.length > 0 && <p className="mt-1 text-sm text-amber-600">С ошибкой в ударении/написании: {almost.length}</p>}
+                        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{tr('Правильно:', 'Correct:')} {correct} {tr('из', 'of')} {results.length}</h2>
+                        {almost.length > 0 && <p className="mt-1 text-sm text-amber-600">{tr('С ошибкой в ударении/написании:', 'Accent or spelling slip:')} {almost.length}</p>}
                     </div>
                     {mistakes.length > 0 && (
                         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800">
@@ -303,15 +301,15 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
                     )}
                     <div className="grid gap-2 sm:grid-cols-2">
                         {quickStart && onQuickDone && (
-                            <button onClick={onQuickDone} className="rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700 sm:col-span-2">Дальше по занятию →</button>
+                            <button onClick={onQuickDone} className="rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700 sm:col-span-2">{tr('Дальше по занятию →', 'Continue today\'s session →')}</button>
                         )}
                         {mistakes.length > 0 && (
-                            <button onClick={() => start(mistakes.map(m => m.item))} className="rounded-2xl bg-indigo-600 py-3 font-bold text-white hover:bg-indigo-700">Повторить ошибки · {mistakes.length}</button>
+                            <button onClick={() => start(mistakes.map(m => m.item))} className="rounded-2xl bg-indigo-600 py-3 font-bold text-white hover:bg-indigo-700">{tr('Повторить ошибки ·', 'Retry mistakes ·')} {mistakes.length}</button>
                         )}
-                        <button onClick={() => { setTab('practice'); setPhase('setup'); }} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200">Новая тренировка</button>
+                        <button onClick={() => { setTab('practice'); setPhase('setup'); }} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200">{tr('Новая тренировка', 'New practice')}</button>
                         {mistakes.length > 0 && (
                             <button onClick={() => { setTab('theory'); setTheoryOpen(mistakes[0].item.tense); setPhase('setup'); }} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-700 hover:bg-slate-200 sm:col-span-2 dark:bg-slate-700 dark:text-slate-200">
-                                📖 Повторить правило: {TENSE_LABELS[mistakes[0].item.tense].pt}
+                                {tr('📖 Повторить правило:', '📖 Review the rule:')} {TENSE_LABELS[mistakes[0].item.tense].pt}
                             </button>
                         )}
                     </div>
@@ -328,7 +326,7 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
             <div className="mx-auto max-w-xl space-y-4">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => setPhase('setup')} className="rounded-full p-1 text-slate-400 hover:text-slate-600" title="Закончить"><XIcon className="h-5 w-5" /></button>
+                    <button onClick={() => setPhase('setup')} className="rounded-full p-1 text-slate-400 hover:text-slate-600" title={tr('Закончить', 'Finish')}><XIcon className="h-5 w-5" /></button>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                         <div className="h-full rounded-full bg-indigo-500 transition-all" style={{ width: `${(index / queue.length) * 100}%` }} />
                     </div>
@@ -338,7 +336,7 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
                 <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
                     <div className="mb-4 flex flex-wrap items-center gap-2">
                         <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">{label.pt} · {label.ru}</span>
-                        {current.retry && <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-600 dark:bg-rose-900/30 dark:text-rose-300">ещё раз</span>}
+                        {current.retry && <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-600 dark:bg-rose-900/30 dark:text-rose-300">{tr('ещё раз', 'once more')}</span>}
                     </div>
                     <p className="mb-5 text-slate-500 dark:text-slate-400">
                         <span className="font-serif text-2xl font-bold text-slate-800 dark:text-white">{current.verb.infinitive}</span> — {current.verb.translation}
@@ -352,7 +350,7 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
                                 {current.context.after}
                             </p>
                             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{current.context.translation}</p>
-                            <p className="mt-2 text-xs text-slate-400">лицо: <b>{person.pt}</b> ({person.ru})</p>
+                            <p className="mt-2 text-xs text-slate-400">{tr('лицо:', 'person:')} <b>{person.pt}</b> ({person.ru})</p>
                         </div>
                     ) : (
                         <p className="mb-5 font-serif text-3xl text-slate-800 dark:text-white">
@@ -364,20 +362,20 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
                     {!checked ? (
                         <div className="space-y-2">
                             <input ref={inputRef} value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') check(); }}
-                                placeholder="Форма глагола" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} lang="pt-PT"
+                                placeholder={tr('Форма глагола', 'Verb form')} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} lang="pt-PT"
                                 className="w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 text-lg text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" />
                             <div className="grid grid-cols-2 gap-2">
-                                <button onClick={() => check(true)} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">Не знаю</button>
-                                <button onClick={() => check()} disabled={!value.trim()} className="rounded-2xl bg-indigo-600 py-3 font-bold text-white hover:bg-indigo-700 disabled:opacity-40">Проверить</button>
+                                <button onClick={() => check(true)} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">{tr('Не знаю', 'I don\'t know')}</button>
+                                <button onClick={() => check()} disabled={!value.trim()} className="rounded-2xl bg-indigo-600 py-3 font-bold text-white hover:bg-indigo-700 disabled:opacity-40">{tr('Проверить', 'Check')}</button>
                             </div>
                         </div>
                     ) : (
                         <div className="space-y-3">
                             <div className={`rounded-2xl border p-3 ${checked.verdict === 'correct' ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-900/20' : checked.verdict === 'almost' ? 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20' : 'border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-900/20'}`}>
                                 <p className="font-bold text-slate-800 dark:text-white">
-                                    {checked.verdict === 'correct' ? '✓ Верно' : checked.verdict === 'almost' ? '≈ Почти — проверьте ударение' : '✗ Правильно:'} <span className="text-indigo-700 dark:text-indigo-300">{current.answer}</span>
+                                    {checked.verdict === 'correct' ? tr('✓ Верно', '✓ Correct') : checked.verdict === 'almost' ? tr('≈ Почти — проверьте ударение', '≈ Almost — check the accent') : tr('✗ Правильно:', '✗ Correct answer:')} <span className="text-indigo-700 dark:text-indigo-300">{current.answer}</span>
                                 </p>
-                                {checked.given && checked.verdict !== 'correct' && <p className="text-sm text-slate-500">ваш ответ: <span className="line-through">{checked.given}</span></p>}
+                                {checked.given && checked.verdict !== 'correct' && <p className="text-sm text-slate-500">{tr('ваш ответ:', 'your answer:')} <span className="line-through">{checked.given}</span></p>}
                             </div>
                             <TenseTableView verb={current.verb.infinitive} tense={current.tense} highlight={current.person} />
                             {checked.verdict !== 'correct' && (
@@ -387,7 +385,7 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
                             )}
                             <button ref={nextRef} onClick={next}
                                 className="w-full rounded-2xl bg-indigo-600 py-3 font-bold text-white hover:bg-indigo-700">
-                                {index + 1 >= queue.length ? 'Итоги' : 'Дальше'}
+                                {index + 1 >= queue.length ? tr('Итоги', 'Results') : tr('Дальше', 'Next')}
                             </button>
                         </div>
                     )}

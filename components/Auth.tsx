@@ -4,6 +4,8 @@ import { notifyInfo, notifySuccess } from '../lib/notifications';
 import { signInWithEmail, signInWithGoogle, signUpWithEmail } from '../services/repositories/authRepository';
 import { env } from '../config/env';
 
+import { tr } from '../lib/i18n';
+import LanguageSwitch from './LanguageSwitch';
 interface Props {
     onLoginSuccess: () => void;
     onOfflineMode: () => void;
@@ -50,7 +52,7 @@ export const Auth: React.FC<Props> = ({ onLoginSuccess, onOfflineMode }) => {
             if (mode === 'signup') {
                 const { error: signUpError } = await signUpWithEmail(email, password);
                 if (signUpError) throw signUpError;
-                notifySuccess('Регистрация успешна. Проверьте почту и выполните вход.');
+                notifySuccess(tr('Регистрация успешна. Проверьте почту и выполните вход.', 'Sign-up successful. Check your email and sign in.'));
                 setMode('login');
             } else {
                 const { error: signInError } = await signInWithEmail(email, password);
@@ -58,7 +60,7 @@ export const Auth: React.FC<Props> = ({ onLoginSuccess, onOfflineMode }) => {
                 onLoginSuccess();
             }
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'Ошибка авторизации';
+            const message = err instanceof Error ? err.message : tr('Ошибка авторизации', 'Sign-in error');
             setError(message);
         } finally {
             setLoading(false);
@@ -67,7 +69,7 @@ export const Auth: React.FC<Props> = ({ onLoginSuccess, onOfflineMode }) => {
 
     const handleGoogleLogin = async () => {
         if (window.location.hostname.includes('googleusercontent') || window.location.hostname.includes('webcontainer')) {
-            notifyInfo("Вход через Google не работает в Preview. Используйте 'Тестовый режим (Оффлайн)'.", 4500);
+            notifyInfo(tr('Вход через Google не работает в Preview. Используйте \'Тестовый режим (Оффлайн)\'.', 'Google sign-in doesn\'t work in Preview. Use “Test mode (offline)”.'), 4500);
             return;
         }
 
@@ -78,7 +80,7 @@ export const Auth: React.FC<Props> = ({ onLoginSuccess, onOfflineMode }) => {
             const { error: oauthError } = await signInWithGoogle(redirectTo);
             if (oauthError) throw oauthError;
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'Ошибка входа через Google';
+            const message = err instanceof Error ? err.message : tr('Ошибка входа через Google', 'Google sign-in error');
             setError(message);
             setLoading(false);
         }
@@ -86,10 +88,11 @@ export const Auth: React.FC<Props> = ({ onLoginSuccess, onOfflineMode }) => {
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4 transition-colors">
-            <div className="bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-xl w-full max-w-md border border-slate-100 dark:border-slate-700">
+            <div className="relative bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-xl w-full max-w-md border border-slate-100 dark:border-slate-700">
+                <LanguageSwitch className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-sm font-medium text-slate-500 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700" />
                 <div className="text-center mb-6">
                     <h1 className="text-3xl font-bold text-slate-800 dark:text-white serif mb-2">LusoLearn</h1>
-                    <p className="text-slate-500 dark:text-slate-400">Войдите для синхронизации</p>
+                    <p className="text-slate-500 dark:text-slate-400">{tr('Войдите для синхронизации', 'Sign in to sync your progress')}</p>
                 </div>
 
                 <div className="mb-6 pb-6 border-b border-slate-100 dark:border-slate-700">
@@ -97,11 +100,9 @@ export const Auth: React.FC<Props> = ({ onLoginSuccess, onOfflineMode }) => {
                         onClick={onOfflineMode}
                         className="w-full py-3 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 font-bold rounded-xl border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all flex justify-center items-center gap-2"
                     >
-                        Тестовый режим (Оффлайн)
-                    </button>
+                        {tr('Тестовый режим (Оффлайн)', 'Test mode (offline)')}</button>
                     <p className="text-center text-[10px] text-slate-400 dark:text-slate-500 mt-2">
-                        Используйте этот режим для просмотра в AI Studio Preview
-                    </p>
+                        {tr('Используйте этот режим для просмотра в AI Studio Preview', 'Use this mode to preview in AI Studio')}</p>
                 </div>
 
                 <div className="space-y-4">
@@ -110,19 +111,16 @@ export const Auth: React.FC<Props> = ({ onLoginSuccess, onOfflineMode }) => {
                         className="w-full py-3 bg-white dark:bg-slate-700 text-slate-700 dark:text-white font-bold rounded-xl border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 transition-all flex justify-center items-center gap-3 relative group"
                     >
                         <GoogleIcon className="w-5 h-5" />
-                        Войти через Google
-                    </button>
+                        {tr('Войти через Google', 'Sign in with Google')}</button>
 
                     {env.usingFallbackSupabase && (
                         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-                            Приложение использует fallback Supabase-проект `qhyvcrwucjxsgylzmsdu.supabase.co`.
-                            Если это не ваш проект, задайте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` локально и в окружении деплоя.
-                        </div>
+                            {tr('Приложение использует fallback Supabase-проект `qhyvcrwucjxsgylzmsdu.supabase.co`. Если это не ваш проект, задайте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` локально и в окружении деплоя.', 'The app uses the fallback Supabase project `qhyvcrwucjxsgylzmsdu.supabase.co`. If this is not your project, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` locally and in the deployment environment.')}</div>
                     )}
 
                     <div className="relative flex py-2 items-center">
                         <div className="flex-grow border-t border-slate-100 dark:border-slate-700"></div>
-                        <span className="flex-shrink-0 mx-4 text-slate-400 text-xs uppercase">или email</span>
+                        <span className="flex-shrink-0 mx-4 text-slate-400 text-xs uppercase">{tr('или email', 'or email')}</span>
                         <div className="flex-grow border-t border-slate-100 dark:border-slate-700"></div>
                     </div>
 
@@ -139,7 +137,7 @@ export const Auth: React.FC<Props> = ({ onLoginSuccess, onOfflineMode }) => {
                             />
                         </div>
                         <div>
-                            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Пароль</label>
+                            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">{tr('Пароль', 'Password')}</label>
                             <input
                                 type="password"
                                 required
@@ -162,7 +160,7 @@ export const Auth: React.FC<Props> = ({ onLoginSuccess, onOfflineMode }) => {
                             className="w-full py-3.5 bg-emerald-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-200 dark:shadow-emerald-900/30 disabled:opacity-70 flex justify-center items-center gap-2 hover:bg-emerald-700 transition-all"
                         >
                             {loading && <LoaderIcon className="w-4 h-4 animate-spin" />}
-                            {mode === 'login' ? 'Войти' : 'Создать аккаунт'}
+                            {mode === 'login' ? tr('Войти', 'Sign in') : tr('Создать аккаунт', 'Create account')}
                         </button>
                     </form>
                 </div>
@@ -172,7 +170,7 @@ export const Auth: React.FC<Props> = ({ onLoginSuccess, onOfflineMode }) => {
                         onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(null); }}
                         className="text-sm text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 font-medium"
                     >
-                        {mode === 'login' ? 'Нет аккаунта? Зарегистрироваться' : 'Есть аккаунт? Войти'}
+                        {mode === 'login' ? tr('Нет аккаунта? Зарегистрироваться', 'No account? Sign up') : tr('Есть аккаунт? Войти', 'Have an account? Sign in')}
                     </button>
                 </div>
             </div>

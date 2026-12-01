@@ -1,6 +1,7 @@
 import React from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
+import { tr } from '../lib/i18n';
 /** Registers the service worker and offers to reload when a new version is deployed. */
 const PwaUpdateToast: React.FC = () => {
     const { needRefresh: [needRefresh, setNeedRefresh], updateServiceWorker } = useRegisterSW({
@@ -25,9 +26,9 @@ const PwaUpdateToast: React.FC = () => {
     return (
         <div className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[100] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-emerald-200 bg-white p-3 shadow-xl dark:border-emerald-800 dark:bg-slate-800">
             <span className="text-2xl">✨</span>
-            <p className="flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">Вышла новая версия LusoLearn</p>
-            <button onClick={() => setNeedRefresh(false)} className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 dark:text-slate-400">Позже</button>
-            <button onClick={() => updateServiceWorker(true)} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white">Обновить</button>
+            <p className="flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">{tr('Вышла новая версия LusoLearn', 'A new version of LusoLearn is available')}</p>
+            <button onClick={() => setNeedRefresh(false)} className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 dark:text-slate-400">{tr('Позже', 'Later')}</button>
+            <button onClick={() => updateServiceWorker(true)} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white">{tr('Обновить', 'Update')}</button>
         </div>
     );
 };

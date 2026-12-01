@@ -8,6 +8,7 @@ import { ReviewOutcome, ReviewRating, getReviewOutcome } from '../domain/srs';
 import { PORTION_SIZE, isNewCard, uniqueByTerm } from '../domain/dailyPlan';
 import { normalizeTerm } from '../shared/wordKeys';
 
+import { lang, tr } from '../lib/i18n';
 interface StudyContainerProps {
     cards: Flashcard[];
     onComplete: () => void;
@@ -38,11 +39,12 @@ interface QueueItem {
 }
 
 const pluralCards = (n: number) => {
+    if (lang === 'en') return n === 1 ? 'card' : 'cards';
     const mod10 = n % 10;
     const mod100 = n % 100;
-    if (mod10 === 1 && mod100 !== 11) return 'карточка';
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'карточки';
-    return 'карточек';
+    if (mod10 === 1 && mod100 !== 11) return tr('карточка', 'card');
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return tr('карточки', 'cards');
+    return tr('карточек', 'cards');
 };
 
 const StudyContainer: React.FC<StudyContainerProps> = ({
@@ -172,8 +174,8 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
 
     const StatLine = () => (
         <p className="mb-8 max-w-xs text-slate-500 dark:text-slate-400">
-            Повторено: <b className="text-slate-700 dark:text-slate-200">{stats.reviews}</b> · новых: <b className="text-slate-700 dark:text-slate-200">{stats.fresh}</b>
-            {stats.relearned > 0 && <> · вернулись к трудным: {stats.relearned}</>}
+            {tr('Повторено:', 'Reviewed:')} <b className="text-slate-700 dark:text-slate-200">{stats.reviews}</b> {tr('· новых:', '· new:')} <b className="text-slate-700 dark:text-slate-200">{stats.fresh}</b>
+            {stats.relearned > 0 && <> {tr('· вернулись к трудным:', '· back to hard ones:')} {stats.relearned}</>}
         </p>
     );
 
@@ -183,18 +185,16 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                 <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400">
                     <CheckCircleIcon className="h-8 w-8" />
                 </div>
-                <h2 className="mb-2 text-2xl font-bold text-slate-800 dark:text-white">Порция готова!</h2>
+                <h2 className="mb-2 text-2xl font-bold text-slate-800 dark:text-white">{tr('Порция готова!', 'Batch done!')}</h2>
                 <StatLine />
                 <p className="-mt-6 mb-8 text-sm text-slate-400">
-                    Осталось в плане на сегодня: {remainingInQueue} {pluralCards(remainingInQueue)}
+                    {tr('Осталось в плане на сегодня:', 'Left in today\'s plan:')} {remainingInQueue} {pluralCards(remainingInQueue)}
                 </p>
                 <div className="flex w-full max-w-xs flex-col gap-2">
                     <button onClick={() => setPhase('card')} className="rounded-xl bg-emerald-600 px-6 py-3 font-bold text-white hover:bg-emerald-700">
-                        Продолжить
-                    </button>
+                        {tr('Продолжить', 'Continue')}</button>
                     <button onClick={onComplete} className="rounded-xl bg-slate-100 px-6 py-3 font-semibold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">
-                        Закончить пока
-                    </button>
+                        {tr('Закончить пока', 'Stop for now')}</button>
                 </div>
             </div>
         );
@@ -209,18 +209,17 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                 <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-sky-100 text-sky-600 dark:bg-sky-900/30 dark:text-sky-300">
                     <TrophyIcon className="h-10 w-10" />
                 </div>
-                <h2 className="mb-2 text-2xl font-bold text-slate-800 dark:text-white">Тренировка завершена</h2>
-                <p className="mb-1 text-slate-600 dark:text-slate-300">Вспомнили сразу: <b>{remembered}</b> из <b>{total}</b></p>
-                <p className="mb-8 text-xs text-slate-400">Расписание повторений не изменилось</p>
+                <h2 className="mb-2 text-2xl font-bold text-slate-800 dark:text-white">{tr('Тренировка завершена', 'Practice finished')}</h2>
+                <p className="mb-1 text-slate-600 dark:text-slate-300">{tr('Вспомнили сразу:', 'Remembered right away:')} <b>{remembered}</b> {tr('из', 'of')} <b>{total}</b></p>
+                <p className="mb-8 text-xs text-slate-400">{tr('Расписание повторений не изменилось', 'Your review schedule hasn\'t changed')}</p>
                 <div className="flex w-full max-w-xs flex-col gap-2">
                     {hardCount > 0 && (
                         <button onClick={retryHard} className="rounded-xl bg-sky-600 px-6 py-3 font-bold text-white hover:bg-sky-700">
-                            Повторить трудные · {hardCount}
+                            {tr('Повторить трудные ·', 'Practise the hard ones ·')} {hardCount}
                         </button>
                     )}
                     <button onClick={onComplete} className="flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600">
-                        <HomeIcon className="h-5 w-5" /> На главную
-                    </button>
+                        <HomeIcon className="h-5 w-5" /> {tr('На главную', 'Home')}</button>
                 </div>
             </div>
         );
@@ -233,21 +232,19 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                     <TrophyIcon className="h-10 w-10" />
                 </div>
                 <h2 className="mb-2 text-2xl font-bold text-slate-800 dark:text-white">
-                    {getMoreCards ? 'План на сегодня выполнен!' : 'Сессия завершена!'}
+                    {getMoreCards ? tr('План на сегодня выполнен!', 'Today\'s plan is done!') : tr('Сессия завершена!', 'Session complete!')}
                 </h2>
-                {studiedTotal > 0 ? <StatLine /> : <p className="mb-8 text-slate-500">Отличная работа!</p>}
+                {studiedTotal > 0 ? <StatLine /> : <p className="mb-8 text-slate-500">{tr('Отличная работа!', 'Great job!')}</p>}
                 <div className="flex w-full max-w-xs flex-col gap-2">
                     {extraAvailable > 0 && (
                         <button onClick={startExtra} className="rounded-xl bg-emerald-50 px-6 py-3 font-bold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300">
-                            Ещё {Math.min(extraAvailable, PORTION_SIZE)} сверх плана
-                        </button>
+                            {tr('Ещё', 'Another')} {Math.min(extraAvailable, PORTION_SIZE)} {tr('сверх плана', 'beyond the plan')}</button>
                     )}
                     <button
                         onClick={onComplete}
                         className="flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700"
                     >
-                        <HomeIcon className="h-5 w-5" /> На главную
-                    </button>
+                        <HomeIcon className="h-5 w-5" /> {tr('На главную', 'Home')}</button>
                 </div>
             </div>
         );
@@ -257,8 +254,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
         <div className="flex h-full w-full max-w-md flex-col md:h-auto md:max-h-[85vh] md:max-w-lg md:aspect-[3/4] lg:max-w-xl">
             {practice && (
                 <p className="mb-2 rounded-lg bg-sky-50 px-3 py-1.5 text-center text-xs font-bold text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
-                    Свободная тренировка · расписание не меняется
-                </p>
+                    {tr('Свободная тренировка · расписание не меняется', 'Free practice · the schedule doesn\'t change')}</p>
             )}
             <div className="mb-2 flex items-center gap-3 px-1">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">

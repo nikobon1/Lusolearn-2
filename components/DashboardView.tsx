@@ -29,6 +29,7 @@ import {
     PlusIcon, SearchIcon, ShuffleIcon, XIcon, MicIcon
 } from './Icons';
 
+import { tr } from '../lib/i18n';
 interface DashboardProps {
     session: Session | null;
     user: UserProfile;
@@ -248,11 +249,11 @@ const DashboardView: React.FC<DashboardProps> = ({
                 setSelectedSortItems(allIds);
                 setShowSortModal(true);
             } else if (!isProactiveSort) {
-                notifyInfo('ИИ не нашел очевидных категорий.');
+                notifyInfo(tr('ИИ не нашел очевидных категорий.', 'The AI didn\'t find obvious categories.'));
             }
         } catch (e) {
             console.error(e);
-            if (!isProactiveSort) notifyError('Ошибка при сортировке.');
+            if (!isProactiveSort) notifyError(tr('Ошибка при сортировке.', 'Sorting failed.'));
         } finally {
             setIsSorting(false);
         }
@@ -275,7 +276,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                         targetId = existing.id;
                     } else {
                         const newId = self.crypto.randomUUID();
-                        const name = sugg.suggestedFolderName || 'Новая папка';
+                        const name = sugg.suggestedFolderName || tr('Новая папка', 'New folder');
                         const folderObj = { id: newId, name, createdAt: Date.now() };
                         newFolders = [...newFolders, folderObj];
                         if (session && session.user.email !== 'offline@demo.com') {
@@ -311,14 +312,14 @@ const DashboardView: React.FC<DashboardProps> = ({
             setIsProactiveSort(false);
         } catch (err) {
             console.error("Auto sort failed", err);
-            notifyError('Ошибка при сохранении сортировки.');
+            notifyError(tr('Ошибка при сохранении сортировки.', 'Couldn\'t save the sorting.'));
         }
     };
 
     const handleAutoSort = () => {
         setIsProactiveSort(false);
         const candidates = cards.filter(c => c.folderIds.includes('default') || c.folderIds.length === 0);
-        if (candidates.length === 0) { notifyInfo('Все карточки уже отсортированы.'); return; }
+        if (candidates.length === 0) { notifyInfo(tr('Все карточки уже отсортированы.', 'All cards are already sorted.')); return; }
         runSmartSort(candidates);
     };
 
@@ -335,9 +336,9 @@ const DashboardView: React.FC<DashboardProps> = ({
     const handleRegenerateImages = async () => {
         setIsRegeneratingImages(true);
         try {
-            const broken = await findCardsNeedingImages(cards, (done, total) => setRegenerationProgress({ current: done, total, word: 'проверка' }));
+            const broken = await findCardsNeedingImages(cards, (done, total) => setRegenerationProgress({ current: done, total, word: tr('проверка', 'checking') }));
             if (broken.length === 0) {
-                notifyInfo('Все картинки уже в едином стиле и открываются.');
+                notifyInfo(tr('Все картинки уже в едином стиле и открываются.', 'All pictures are already in the same style and load fine.'));
                 return;
             }
             setImagesToFix(broken);
@@ -359,10 +360,10 @@ const DashboardView: React.FC<DashboardProps> = ({
                     setCards(prev => prev.map(c => (c.id === cardId ? { ...c, imageUrl } : c)));
                 }
             );
-            notifySuccess(`Картинки перерисованы: ${fixed} из ${imagesToFix.length}`);
+            notifySuccess(tr(`Картинки перерисованы: ${fixed} из ${imagesToFix.length}`, `Pictures redrawn: ${fixed} of ${imagesToFix.length}`));
         } catch (error) {
             console.error("Regeneration error:", error);
-            notifyError(describeAiError(error, 'Ошибка при перерисовке картинок. Уже готовые сохранены — можно запустить ещё раз.'));
+            notifyError(describeAiError(error, tr('Ошибка при перерисовке картинок. Уже готовые сохранены — можно запустить ещё раз.', 'Redrawing failed. The finished pictures are saved — you can run it again.')));
         } finally {
             setIsRegeneratingImages(false);
             setRegenerationProgress({ current: 0, total: 0, word: '' });
@@ -393,8 +394,8 @@ const DashboardView: React.FC<DashboardProps> = ({
                         <DuplicatesBanner cards={cards} setCards={setCards} session={session} />
                         {cards.length === 0 && (
                             <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                                <h3 className="mb-1 font-bold text-slate-800 dark:text-white">С чего начнём?</h3>
-                                <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">У вас пока нет карточек. Выберите, как начать:</p>
+                                <h3 className="mb-1 font-bold text-slate-800 dark:text-white">{tr('С чего начнём?', 'Where shall we start?')}</h3>
+                                <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">{tr('У вас пока нет карточек. Выберите, как начать:', 'You don\'t have any cards yet. Choose how to begin:')}</p>
                                 <StartChooser onPick={onStartChoice} />
                             </div>
                         )}
@@ -406,7 +407,7 @@ const DashboardView: React.FC<DashboardProps> = ({
 
                         {/* More practice — phones only (on a computer the same modes are in the sidebar) */}
                         <div className="md:hidden rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                            <h3 className="mb-3 font-bold text-slate-800 dark:text-white">Ещё занятия</h3>
+                            <h3 className="mb-3 font-bold text-slate-800 dark:text-white">{tr('Ещё занятия', 'More practice')}</h3>
                             <div className="grid grid-cols-2 gap-2">
                                 {PRACTICE_MODES.map(mode => {
                                     const Icon = mode.icon;
@@ -417,7 +418,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                                                 <span className="font-bold leading-tight">{mode.label}</span>
                                                 <span className="text-[11px] leading-snug opacity-70">{mode.subtitle}</span>
                                             </button>
-                                            <button onClick={() => setOpenModeInfo(v => (v === mode.id ? null : mode.id))} aria-label={`Как работает: ${mode.label}`} aria-expanded={openModeInfo === mode.id}
+                                            <button onClick={() => setOpenModeInfo(v => (v === mode.id ? null : mode.id))} aria-label={tr(`Как работает: ${mode.label}`, `How it works: ${mode.label}`)} aria-expanded={openModeInfo === mode.id}
                                                 className={`absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold opacity-60 hover:opacity-100 ${openModeInfo === mode.id ? 'bg-black/5 opacity-100 dark:bg-white/10' : ''}`}>?</button>
                                         </div>
                                     );
@@ -433,7 +434,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                         {/* Folders Widget */}
                         <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-slate-100 dark:border-slate-700">
                             <div className="flex justify-between items-center mb-4">
-                                <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2"><FolderIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> Папки</h3>
+                                <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2"><FolderIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> {tr('Папки', 'Folders')}</h3>
                                 <div className="flex gap-2">
                                     <button onClick={() => setFolderSortMode(prev => prev === 'date' ? 'alpha' : 'date')} className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-600">
                                         {folderSortMode === 'date' ? <ClockIcon className="w-4 h-4" /> : <SortAlphaIcon className="w-4 h-4" />}
@@ -446,13 +447,13 @@ const DashboardView: React.FC<DashboardProps> = ({
                             </div>
                             {showNewFolderInput && (
                                 <div className="flex gap-2 mb-4">
-                                    <input value={newFolderName} onChange={e => setNewFolderName(e.target.value)} placeholder="Имя..." className="flex-1 p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-sm bg-white dark:bg-slate-700" />
+                                    <input value={newFolderName} onChange={e => setNewFolderName(e.target.value)} placeholder={tr('Имя...', 'Name...')} className="flex-1 p-2 rounded-lg border border-slate-200 dark:border-slate-600 text-sm bg-white dark:bg-slate-700" />
                                     <button onClick={handleCreateFolder} className="px-3 bg-emerald-600 text-white rounded-lg text-sm font-bold">OK</button>
                                 </div>
                             )}
                             <div className="flex flex-wrap gap-2">
-                                <button onClick={() => setActiveFolderId('all')} className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-all ${activeFolderId === 'all' ? 'bg-emerald-600 text-white' : 'bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600'}`}>Все</button>
-                                <button onClick={() => setActiveFolderId('default')} className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-all ${activeFolderId === 'default' ? 'bg-emerald-600 text-white' : 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 border border-amber-200'}`}>Без категории</button>
+                                <button onClick={() => setActiveFolderId('all')} className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-all ${activeFolderId === 'all' ? 'bg-emerald-600 text-white' : 'bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600'}`}>{tr('Все', 'All')}</button>
+                                <button onClick={() => setActiveFolderId('default')} className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-all ${activeFolderId === 'default' ? 'bg-emerald-600 text-white' : 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 border border-amber-200'}`}>{tr('Без категории', 'Uncategorised')}</button>
                                 {sortedFolders.map(f => (
                                     <div key={f.id} className="relative group">
                                         <button onClick={() => setActiveFolderId(f.id)} className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-all max-w-full truncate ${activeFolderId === f.id ? 'bg-emerald-600 text-white' : 'bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600'}`}>{f.name}</button>
@@ -470,21 +471,21 @@ const DashboardView: React.FC<DashboardProps> = ({
                         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col h-[calc(100vh-140px)] md:h-auto md:min-h-[600px]">
                             <div className="p-5 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center sticky top-0 bg-white dark:bg-slate-800 rounded-t-2xl z-10">
                                 <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                                    <span>Мои слова ({filteredCards.length})</span>
-                                    {activeFolderId !== 'all' && <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-1 rounded">{activeFolderId === 'default' ? 'Без категории' : folders.find(f => f.id === activeFolderId)?.name}</span>}
+                                    <span>{tr('Мои слова (', 'My words (')}{filteredCards.length})</span>
+                                    {activeFolderId !== 'all' && <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-1 rounded">{activeFolderId === 'default' ? tr('Без категории', 'Uncategorised') : folders.find(f => f.id === activeFolderId)?.name}</span>}
                                 </h3>
                                 <div className="flex gap-2">
                                     {practiceableCount > 0 && (
                                         <button onClick={() => onPracticeCards(activeCards(filteredCards))}
-                                            title="Свободная тренировка: прогнать эти слова вне плана, расписание повторений не меняется"
+                                            title={tr('Свободная тренировка: прогнать эти слова вне плана, расписание повторений не меняется', 'Free practice: go through these words outside the plan — your review schedule doesn\'t change')}
                                             className="flex h-8 items-center gap-1 rounded-full bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700">
-                                            ▶ Тренировать · {practiceableCount}
+                                            {tr('▶ Тренировать ·', '▶ Practise ·')} {practiceableCount}
                                         </button>
                                     )}
                                     <button
                                         onClick={() => { setShuffleSeed(Date.now()); setIsShuffled(prev => !prev); }}
                                         className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${isShuffled ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600'}`}
-                                        title="Перемешать карточки"
+                                        title={tr('Перемешать карточки', 'Shuffle cards')}
                                     >
                                         <ShuffleIcon className="w-4 h-4" />
                                     </button>
@@ -493,7 +494,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                                         onClick={handleRegenerateImages}
                                         disabled={isRegeneratingImages}
                                         className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-colors bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 hover:bg-purple-100 border border-purple-200 disabled:opacity-50"
-                                        title="Перерисовать картинки в едином стиле: недостающие, неработающие и старые"
+                                        title={tr('Перерисовать картинки в едином стиле: недостающие, неработающие и старые', 'Redraw pictures in one style: missing, broken and old ones')}
                                     >
                                         {isRegeneratingImages ? (
                                             <>
@@ -503,14 +504,13 @@ const DashboardView: React.FC<DashboardProps> = ({
                                         ) : (
                                             <>
                                                 <SparklesIcon className="w-3 h-3" />
-                                                <span>🖼️ Картинки</span>
+                                                <span>{tr('🖼️ Картинки', '🖼️ Pictures')}</span>
                                             </>
                                         )}
                                     </button>
                                     {activeFolderId === 'default' && (
                                         <button onClick={handleAutoSort} disabled={isSorting} className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-colors bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 border border-indigo-200">
-                                            {isSorting ? <LoaderIcon className="w-3 h-3 animate-spin" /> : <SparklesIcon className="w-3 h-3" />} Сорт.
-                                        </button>
+                                            {isSorting ? <LoaderIcon className="w-3 h-3 animate-spin" /> : <SparklesIcon className="w-3 h-3" />} {tr('Сорт.', 'Sort')}</button>
                                     )}
                                 </div>
                             </div>
@@ -522,7 +522,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                                         <input
                                             value={searchQuery}
                                             onChange={e => setSearchQuery(e.target.value)}
-                                            placeholder="Поиск по слову, переводу, тегу или примеру"
+                                            placeholder={tr('Поиск по слову, переводу, тегу или примеру', 'Search by word, translation, tag or example')}
                                             className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-2.5 pl-10 pr-3 text-sm text-slate-700 dark:text-slate-100 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 dark:focus:border-emerald-500 dark:focus:ring-emerald-900/40"
                                         />
                                     </label>
@@ -532,23 +532,23 @@ const DashboardView: React.FC<DashboardProps> = ({
                                         onChange={e => { setCardSortMode(e.target.value as 'newest' | 'oldest' | 'alpha' | 'due'); setIsShuffled(false); }}
                                         className="rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-100 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 dark:focus:border-emerald-500 dark:focus:ring-emerald-900/40"
                                     >
-                                        <option value="newest">Сначала новые</option>
-                                        <option value="oldest">Сначала старые</option>
-                                        <option value="alpha">По алфавиту</option>
-                                        <option value="due">По дате повтора</option>
+                                        <option value="newest">{tr('Сначала новые', 'Newest first')}</option>
+                                        <option value="oldest">{tr('Сначала старые', 'Oldest first')}</option>
+                                        <option value="alpha">{tr('По алфавиту', 'Alphabetical')}</option>
+                                        <option value="due">{tr('По дате повтора', 'By review date')}</option>
                                     </select>
                                 </div>
 
                                 <div className="flex flex-wrap gap-2">
-                                    <button onClick={() => setStatusFilter('all')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'all' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>Все ({scopedCards.length})</button>
-                                    <button onClick={() => setStatusFilter('due')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'due' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>К повторению ({dueReviewCount})</button>
-                                    <button onClick={() => setStatusFilter('new')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'new' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>Новые ({newCardsCount})</button>
-                                    <button onClick={() => setStatusFilter('learned')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'learned' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>Выученные ({learnedCardsCount})</button>
+                                    <button onClick={() => setStatusFilter('all')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'all' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>{tr('Все (', 'All (')}{scopedCards.length})</button>
+                                    <button onClick={() => setStatusFilter('due')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'due' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>{tr('К повторению (', 'Due (')}{dueReviewCount})</button>
+                                    <button onClick={() => setStatusFilter('new')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'new' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>{tr('Новые (', 'New (')}{newCardsCount})</button>
+                                    <button onClick={() => setStatusFilter('learned')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'learned' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>{tr('Выученные (', 'Learned (')}{learnedCardsCount})</button>
                                 </div>
 
                                 <div className="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
-                                    <span>Показано {Math.min(visibleCount, filteredCards.length)} из {filteredCards.length}</span>
-                                    {isShuffled && <span>Случайный порядок</span>}
+                                    <span>{tr('Показано', 'Showing')} {Math.min(visibleCount, filteredCards.length)} {tr('из', 'of')} {filteredCards.length}</span>
+                                    {isShuffled && <span>{tr('Случайный порядок', 'Random order')}</span>}
                                 </div>
                             </div>
 
@@ -566,7 +566,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                                                 </div>
                                             </div>
                                             <div className="mt-auto pt-2 border-t border-slate-50 dark:border-slate-700 flex gap-1">
-                                                <span className={`text-[9px] px-1.5 py-0.5 rounded border ${card.interval > 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>{card.interval > 0 ? `${card.interval}д` : 'New'}</span>
+                                                <span className={`text-[9px] px-1.5 py-0.5 rounded border ${card.interval > 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>{card.interval > 0 ? tr(`${card.interval}д`, `${card.interval}d`) : 'New'}</span>
                                             </div>
                                         </div>
                                     ))}
@@ -574,11 +574,11 @@ const DashboardView: React.FC<DashboardProps> = ({
                                 {filteredCards.length === 0 && (
                                     scopedCards.length > 0 ? (
                                         <div className="text-center py-10 text-slate-400">
-                                            <p>Нет слов с этим фильтром.</p>
-                                            <button onClick={() => setStatusFilter('all')} className="mt-3 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700">Показать все · {scopedCards.length}</button>
+                                            <p>{tr('Нет слов с этим фильтром.', 'No words match this filter.')}</p>
+                                            <button onClick={() => setStatusFilter('all')} className="mt-3 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700">{tr('Показать все ·', 'Show all ·')} {scopedCards.length}</button>
                                         </div>
                                     ) : (
-                                        <div className="text-center py-10 text-slate-400">{searchQuery.trim() ? 'Ничего не найдено.' : 'В этой папке пусто.'}</div>
+                                        <div className="text-center py-10 text-slate-400">{searchQuery.trim() ? tr('Ничего не найдено.', 'Nothing found.') : tr('В этой папке пусто.', 'This folder is empty.')}</div>
                                     )
                                 )}
                             </div>
@@ -591,13 +591,13 @@ const DashboardView: React.FC<DashboardProps> = ({
                 <div className="absolute inset-0 z-[70] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-in fade-in zoom-in duration-200 flex flex-col max-h-[80vh]">
                         <div className="flex justify-between items-center mb-4 flex-shrink-0">
-                            <h3 className="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2"><SparklesIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> Умная сортировка</h3>
+                            <h3 className="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2"><SparklesIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> {tr('Умная сортировка', 'Smart sorting')}</h3>
                             <button onClick={() => setShowSortModal(false)} className="text-slate-400"><XIcon className="w-5 h-5" /></button>
                         </div>
                         <div className="flex-1 overflow-y-auto space-y-4 pr-2">
                             {sortSuggestions.map((group, idx) => {
                                 const isNewFolder = group.action === 'create';
-                                const folderName = isNewFolder ? (group.suggestedFolderName || 'Новая папка') : (folders.find(f => f.id === group.targetFolderId)?.name || 'Unknown');
+                                const folderName = isNewFolder ? (group.suggestedFolderName || tr('Новая папка', 'New folder')) : (folders.find(f => f.id === group.targetFolderId)?.name || 'Unknown');
                                 const groupCards = cards.filter(c => group.cardIds.includes(c.id));
                                 if (groupCards.length === 0) return null;
                                 return (
@@ -616,8 +616,8 @@ const DashboardView: React.FC<DashboardProps> = ({
                             })}
                         </div>
                         <div className="mt-6 pt-4 border-t border-slate-100 flex gap-3 flex-shrink-0">
-                            <button onClick={() => setShowSortModal(false)} className="flex-1 py-3 text-slate-500 font-bold">Отмена</button>
-                            <button onClick={confirmAutoSort} className="flex-1 py-3 bg-emerald-600 text-white font-bold rounded-xl">Применить</button>
+                            <button onClick={() => setShowSortModal(false)} className="flex-1 py-3 text-slate-500 font-bold">{tr('Отмена', 'Cancel')}</button>
+                            <button onClick={confirmAutoSort} className="flex-1 py-3 bg-emerald-600 text-white font-bold rounded-xl">{tr('Применить', 'Apply')}</button>
                         </div>
                     </div>
                 </div>
@@ -626,12 +626,12 @@ const DashboardView: React.FC<DashboardProps> = ({
             {folderToDelete && (
                 <div className="absolute inset-0 z-[80] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl">
-                        <h3 className="text-lg font-bold text-rose-600 mb-4">Удалить папку?</h3>
-                        <p className="text-sm text-slate-500 mb-6">Что сделать со словами внутри?</p>
+                        <h3 className="text-lg font-bold text-rose-600 mb-4">{tr('Удалить папку?', 'Delete the folder?')}</h3>
+                        <p className="text-sm text-slate-500 mb-6">{tr('Что сделать со словами внутри?', 'What should happen to the words inside?')}</p>
                         <div className="space-y-3">
-                            <button onClick={() => confirmDeleteFolder(true)} className="w-full py-3 bg-rose-600 text-white font-bold rounded-xl">Удалить всё</button>
-                            <button onClick={() => confirmDeleteFolder(false)} className="w-full py-3 bg-white border-2 border-slate-200 font-bold rounded-xl">Оставить слова</button>
-                            <button onClick={() => setFolderToDelete(null)} className="w-full py-2 text-sm text-slate-400 font-medium">Отмена</button>
+                            <button onClick={() => confirmDeleteFolder(true)} className="w-full py-3 bg-rose-600 text-white font-bold rounded-xl">{tr('Удалить всё', 'Delete everything')}</button>
+                            <button onClick={() => confirmDeleteFolder(false)} className="w-full py-3 bg-white border-2 border-slate-200 font-bold rounded-xl">{tr('Оставить слова', 'Keep the words')}</button>
+                            <button onClick={() => setFolderToDelete(null)} className="w-full py-2 text-sm text-slate-400 font-medium">{tr('Отмена', 'Cancel')}</button>
                         </div>
                     </div>
                 </div>
@@ -640,13 +640,13 @@ const DashboardView: React.FC<DashboardProps> = ({
             {showImageRegenConfirm && (
                 <div className="absolute inset-0 z-[85] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl">
-                        <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-2">Перерисовать картинки?</h3>
-                        <p className="text-sm text-slate-500 mb-2">Картинки всех карточек будут в одном стиле — простая плоская иллюстрация, без надписей. Нужно перерисовать: <b>{imagesToFix.length}</b> {imagesToFix.length === 1 ? 'карточка' : imagesToFix.length < 5 ? 'карточки' : 'карточек'} ({regenWords} {regenWords === 1 ? 'слово' : regenWords < 5 ? 'слова' : 'слов'}).</p>
+                        <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-2">{tr('Перерисовать картинки?', 'Redraw pictures?')}</h3>
+                        <p className="text-sm text-slate-500 mb-2">{tr('Картинки всех карточек будут в одном стиле — простая плоская иллюстрация, без надписей. Нужно перерисовать:', 'All cards will have pictures in one style — a simple flat illustration with no text. To redraw:')} <b>{imagesToFix.length}</b> {imagesToFix.length === 1 ? tr('карточка', 'card') : imagesToFix.length < 5 ? tr('карточки', 'cards') : tr('карточек', 'cards')} ({regenWords} {regenWords === 1 ? tr('слово', 'word') : regenWords < 5 ? tr('слова', 'words') : tr('слов', 'words')}).</p>
                         <p className="text-xs text-slate-400 mb-1">{imagesToFix.slice(0, 8).map(c => c.originalTerm).join(', ')}{imagesToFix.length > 8 ? '…' : ''}</p>
-                        <p className="text-xs text-slate-400 mb-6">Слова, уже нарисованные в новом стиле, берутся из общей базы бесплатно. Остальные: не больше ≈ ${(regenWords * 0.034).toFixed(2).replace('.', ',')} и ~{Math.max(1, Math.round(regenWords * 4 / 3 / 60))} мин. Не закрывайте приложение; если прервётся — запустите ещё раз, готовые картинки сохранятся.</p>
+                        <p className="text-xs text-slate-400 mb-6">{tr('Слова, уже нарисованные в новом стиле, берутся из общей базы бесплатно. Остальные: не больше ≈ $', 'Words already drawn in the new style come free from the shared library. The rest: no more than ≈ $')}{(regenWords * 0.034).toFixed(2).replace('.', ',')} {tr('и ~', 'and ~')}{Math.max(1, Math.round(regenWords * 4 / 3 / 60))} {tr('мин. Не закрывайте приложение; если прервётся — запустите ещё раз, готовые картинки сохранятся.', 'min. Keep the app open; if it stops, just run it again — finished pictures are kept.')}</p>
                         <div className="space-y-3">
-                            <button onClick={startRegenerateImages} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl">Перерисовать</button>
-                            <button onClick={() => setShowImageRegenConfirm(false)} className="w-full py-3 bg-white border-2 border-slate-200 font-bold rounded-xl">Отмена</button>
+                            <button onClick={startRegenerateImages} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl">{tr('Перерисовать', 'Redraw')}</button>
+                            <button onClick={() => setShowImageRegenConfirm(false)} className="w-full py-3 bg-white border-2 border-slate-200 font-bold rounded-xl">{tr('Отмена', 'Cancel')}</button>
                         </div>
                     </div>
                 </div>

@@ -1,5 +1,6 @@
 import { logger } from "../lib/logger";
 
+import { tr } from '../lib/i18n';
 export interface GeminiGenerateRequest {
     model: string;
     contents: unknown;
@@ -69,26 +70,26 @@ export const isAiAccountError = (error: unknown): boolean => {
 };
 
 /** Human-readable Russian explanation of an AI request failure. */
-export const describeAiError = (error: unknown, fallback = 'Не удалось выполнить запрос к ИИ. Попробуйте ещё раз.'): string => {
+export const describeAiError = (error: unknown, fallback = tr('Не удалось выполнить запрос к ИИ. Попробуйте ещё раз.', 'The AI request failed. Please try again.')): string => {
     const err = error as { status?: number; message?: string };
     const msg = (err?.message || '').toLowerCase();
     if (isSpendCapError(error)) {
-        return 'Достигнут месячный лимит расходов на Gemini, который задан в настройках проекта (это не баланс). Поднимите лимит в AI Studio: ai.studio/spend.';
+        return tr('Достигнут месячный лимит расходов на Gemini, который задан в настройках проекта (это не баланс). Поднимите лимит в AI Studio: ai.studio/spend.', 'The monthly Gemini spending cap set in the project settings has been reached (this is not the balance). Raise the cap in AI Studio: ai.studio/spend.');
     }
     if (err?.status === 402 || msg.includes('prepayment credits')) {
-        return 'Закончился предоплаченный баланс Gemini. Пополните его в AI Studio (ai.studio/projects → Billing).';
+        return tr('Закончился предоплаченный баланс Gemini. Пополните его в AI Studio (ai.studio/projects → Billing).', 'The prepaid Gemini balance has run out. Top it up in AI Studio (ai.studio/projects → Billing).');
     }
     if (msg.includes('billing') || msg.includes('outstanding balance')) {
-        return 'Google заблокировал Gemini из-за проблемы с оплатой. Проверьте биллинг в AI Studio / Google Cloud.';
+        return tr('Google заблокировал Gemini из-за проблемы с оплатой. Проверьте биллинг в AI Studio / Google Cloud.', 'Google blocked Gemini because of a billing problem. Check billing in AI Studio / Google Cloud.');
     }
     if (err?.status === 401 || err?.status === 403 || msg.includes('api key not valid') || msg.includes('missing gemini_api_key')) {
-        return 'Нет доступа к Gemini: проверьте ключ GEMINI_API_KEY в настройках Vercel.';
+        return tr('Нет доступа к Gemini: проверьте ключ GEMINI_API_KEY в настройках Vercel.', 'No access to Gemini: check the GEMINI_API_KEY in the Vercel settings.');
     }
     if (err?.status === 429 || msg.includes('quota') || msg.includes('exhausted')) {
-        return 'Превышен лимит запросов к Gemini. Подождите минуту и попробуйте снова.';
+        return tr('Превышен лимит запросов к Gemini. Подождите минуту и попробуйте снова.', 'Too many requests to Gemini. Wait a minute and try again.');
     }
     if (err?.status === 503 || msg.includes('overloaded') || msg.includes('unavailable')) {
-        return 'Gemini сейчас перегружен. Попробуйте чуть позже.';
+        return tr('Gemini сейчас перегружен. Попробуйте чуть позже.', 'Gemini is overloaded right now. Please try a bit later.');
     }
     return fallback;
 };

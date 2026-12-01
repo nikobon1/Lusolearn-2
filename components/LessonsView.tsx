@@ -10,6 +10,7 @@ import { deleteLesson, loadLessons, saveLesson } from '../services/repositories/
 import { notifyError, notifyInfo, notifySuccess } from '../lib/notifications';
 import { BookIcon, CheckCircleIcon, LoaderIcon, PlusIcon, SparklesIcon, TrashIcon, VolumeIcon } from './Icons';
 
+import { tr } from '../lib/i18n';
 interface Props {
     cards: Flashcard[];
     userId?: string;
@@ -20,10 +21,10 @@ interface Props {
 
 const LESSON_TAG = 'видео';
 const VARIANT_LABEL: Record<string, { text: string; cls: string }> = {
-    'pt-PT': { text: '🇵🇹 Европейский', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
-    'pt-BR': { text: '🇧🇷 Бразильский', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' },
-    mixed: { text: 'Смешанный', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300' },
-    unknown: { text: 'Вариант не определён', cls: 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400' },
+    'pt-PT': { text: tr('🇵🇹 Европейский', '🇵🇹 European'), cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
+    'pt-BR': { text: tr('🇧🇷 Бразильский', '🇧🇷 Brazilian'), cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' },
+    mixed: { text: tr('Смешанный', 'Mixed'), cls: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300' },
+    unknown: { text: tr('Вариант не определён', 'Variety unknown'), cls: 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400' },
 };
 
 const findLine = (item: LessonItem, lines: TranscriptLine[]): TranscriptLine | undefined => {
@@ -45,7 +46,7 @@ const TimeLink: React.FC<{ videoId?: string; time?: number }> = ({ videoId, time
     return (
         <a href={youtubeLink(videoId, time)} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}
             className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-rose-600 hover:bg-rose-100 dark:bg-rose-900/30 dark:text-rose-300"
-            title="Открыть видео на этом месте">
+            title={tr('Открыть видео на этом месте', 'Open the video at this moment')}>
             ▶ {formatTime(time)}
         </a>
     );
@@ -121,12 +122,12 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
             if (!isMounted.current) return;
             setLessons(prev => [newLesson, ...prev]);
             if (!savedOnline && userId && userId !== 'offline') setSynced(false);
-            if (truncated) notifyInfo('Расшифровка очень длинная — разобрана первая часть (~40 тыс. символов).', 6000);
+            if (truncated) notifyInfo(tr('Расшифровка очень длинная — разобрана первая часть (~40 тыс. символов).', 'The transcript is very long — the first part (~40k characters) was processed.'), 6000);
             setTitle(''); setUrl(''); setTranscript('');
             openLesson(newLesson);
         } catch (error) {
             console.error('Lesson analysis failed', error);
-            notifyError(describeAiError(error, 'Не удалось разобрать расшифровку. Попробуйте ещё раз.'), 8000);
+            notifyError(describeAiError(error, tr('Не удалось разобрать расшифровку. Попробуйте ещё раз.', 'Couldn\'t process the transcript. Please try again.')), 8000);
         } finally {
             if (isMounted.current) setAnalyzing(false);
         }
@@ -139,7 +140,7 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
         setGenerating({ current: 0, total: items.length, term: items[0].term });
         const created: Flashcard[] = [];
         try {
-            const folderId = await ensureFolder(`Видео: ${lesson.title}`.slice(0, 60));
+            const folderId = await ensureFolder(tr(`Видео: ${lesson.title}`, `Video: ${lesson.title}`).slice(0, 60));
             for (let i = 0; i < items.length; i++) {
                 if (!isMounted.current) break;
                 const item = items[i];
@@ -167,11 +168,11 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
             }
         } catch (error) {
             console.error('Lesson card generation failed', error);
-            notifyError(describeAiError(error, 'Не удалось создать часть карточек.'), 8000);
+            notifyError(describeAiError(error, tr('Не удалось создать часть карточек.', 'Some cards couldn\'t be created.')), 8000);
         }
         if (created.length > 0) {
             await onCardsCreated(created);
-            notifySuccess(`Добавлено карточек: ${created.length}`);
+            notifySuccess(tr(`Добавлено карточек: ${created.length}`, `Cards added: ${created.length}`));
         }
         if (isMounted.current) {
             setJustCreated(created);
@@ -181,7 +182,7 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
     };
 
     const handleDelete = async (l: VideoLesson) => {
-        if (!window.confirm(`Удалить урок «${l.title}»? Созданные карточки останутся.`)) return;
+        if (!window.confirm(tr(`Удалить урок «${l.title}»? Созданные карточки останутся.`, `Delete the lesson “${l.title}”? The cards you created will stay.`))) return;
         await deleteLesson(userId, l.id);
         setLessons(prev => prev.filter(x => x.id !== l.id));
         setMode('list');
@@ -202,30 +203,29 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
         return (
             <div className="flex-1 overflow-y-auto p-4 md:p-8">
                 <div className="mx-auto max-w-3xl space-y-4">
-                    <button onClick={() => setMode('list')} className="text-sm font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400">← Все уроки</button>
-                    <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">Новый урок</h2>
+                    <button onClick={() => setMode('list')} className="text-sm font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400">{tr('← Все уроки', '← All lessons')}</button>
+                    <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">{tr('Новый урок', 'New lesson')}</h2>
                     <div className="rounded-2xl border border-sky-100 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-900/20 dark:text-sky-200">
-                        <b>Как скопировать расшифровку с YouTube:</b> под видео нажмите «…ещё» → <b>«Показать текст видео»</b> (Show transcript), выделите весь текст справа и скопируйте. Метки времени копировать вместе с текстом — тогда у каждой реплики будет кнопка ▶.
-                    </div>
-                    <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Название (необязательно) — например, «В банке»"
+                        <b>{tr('Как скопировать расшифровку с YouTube:', 'How to copy a transcript from YouTube:')}</b> {tr('под видео нажмите «…ещё» →', 'under the video tap “…more” →')} <b>{tr('«Показать текст видео»', '“Show transcript”')}</b> {tr('(Show transcript), выделите весь текст справа и скопируйте. Метки времени копировать вместе с текстом — тогда у каждой реплики будет кнопка ▶.', ', select all the text on the right and copy it. Copy the timestamps too — then every line gets a ▶ button.')}</div>
+                    <input value={title} onChange={e => setTitle(e.target.value)} placeholder={tr('Название (необязательно) — например, «В банке»', 'Title (optional) — e.g. “At the bank”')}
                         className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
                     <div>
-                        <input value={url} onChange={e => setUrl(e.target.value)} placeholder="Ссылка на видео YouTube (необязательно)"
+                        <input value={url} onChange={e => setUrl(e.target.value)} placeholder={tr('Ссылка на видео YouTube (необязательно)', 'YouTube video link (optional)')}
                             className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                        {url.trim() && !videoIdDraft && <p className="mt-1 text-xs text-amber-600">Не похоже на ссылку YouTube — переход к моменту видео работать не будет.</p>}
+                        {url.trim() && !videoIdDraft && <p className="mt-1 text-xs text-amber-600">{tr('Не похоже на ссылку YouTube — переход к моменту видео работать не будет.', 'This doesn\'t look like a YouTube link — jumping to moments in the video won\'t work.')}</p>}
                     </div>
                     <textarea value={transcript} onChange={e => setTranscript(e.target.value)} rows={12}
-                        placeholder={'Вставьте расшифровку, например:\n0:00\nBom dia, em que posso ajudar?\n0:03\nQueria abrir uma conta, se faz favor.'}
+                        placeholder={tr('Вставьте расшифровку, например:\n0:00\nBom dia, em que posso ajudar?\n0:03\nQueria abrir uma conta, se faz favor.', 'Paste the transcript, for example:\n0:00\nBom dia, em que posso ajudar?\n0:03\nQueria abrir uma conta, se faz favor.')}
                         className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-mono text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
                     {transcript.trim() && (
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Распознано реплик: <b>{draft.lines.length}</b> · метки времени: <b>{draft.hasTimestamps ? 'есть' : 'нет'}</b>
-                            {transcript.length > 40_000 && <> · текст длинный — разберём первые ~40 тыс. символов</>}
+                            {tr('Распознано реплик:', 'Lines recognised:')} <b>{draft.lines.length}</b> {tr('· метки времени:', '· timestamps:')} <b>{draft.hasTimestamps ? tr('есть', 'yes') : tr('нет', 'no')}</b>
+                            {transcript.length > 40_000 && <> {tr('· текст длинный — разберём первые ~40 тыс. символов', '· the text is long — we\'ll process the first ~40k characters')}</>}
                         </p>
                     )}
                     <button onClick={handleAnalyze} disabled={!draft.lines.length || analyzing}
                         className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-4 text-lg font-bold text-white shadow-lg hover:bg-emerald-700 disabled:opacity-50">
-                        {analyzing ? <><LoaderIcon className="h-5 w-5 animate-spin" /> Разбираем…</> : <><SparklesIcon className="h-5 w-5" /> Разобрать урок</>}
+                        {analyzing ? <><LoaderIcon className="h-5 w-5 animate-spin" /> {tr('Разбираем…', 'Processing…')}</> : <><SparklesIcon className="h-5 w-5" /> {tr('Разобрать урок', 'Process the lesson')}</>}
                     </button>
                 </div>
             </div>
@@ -239,21 +239,20 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
         return (
             <div className="flex-1 overflow-y-auto p-4 md:p-8">
                 <div className="mx-auto max-w-3xl space-y-5">
-                    <button onClick={() => setMode('list')} className="text-sm font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400">← Все уроки</button>
+                    <button onClick={() => setMode('list')} className="text-sm font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400">{tr('← Все уроки', '← All lessons')}</button>
                     <header className="space-y-2">
                         <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">{lesson.title}</h2>
                         <div className="flex flex-wrap items-center gap-2">
                             <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${variant.cls}`}>{variant.text}</span>
                             {lesson.videoId && (
-                                <a href={youtubeLink(lesson.videoId)} target="_blank" rel="noreferrer" className="rounded-md bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-600 hover:bg-rose-100 dark:bg-rose-900/30 dark:text-rose-300">▶ Открыть видео</a>
+                                <a href={youtubeLink(lesson.videoId)} target="_blank" rel="noreferrer" className="rounded-md bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-600 hover:bg-rose-100 dark:bg-rose-900/30 dark:text-rose-300">{tr('▶ Открыть видео', '▶ Open the video')}</a>
                             )}
-                            <button onClick={() => handleDelete(lesson)} className="ml-auto flex items-center gap-1 text-xs text-slate-400 hover:text-rose-500"><TrashIcon className="h-3.5 w-3.5" /> Удалить урок</button>
+                            <button onClick={() => handleDelete(lesson)} className="ml-auto flex items-center gap-1 text-xs text-slate-400 hover:text-rose-500"><TrashIcon className="h-3.5 w-3.5" /> {tr('Удалить урок', 'Delete lesson')}</button>
                         </div>
                         {lesson.analysis.summary && <p className="text-slate-600 dark:text-slate-300">{lesson.analysis.summary}</p>}
                         {lesson.analysis.variant === 'pt-BR' && (
                             <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-                                Речь в ролике бразильская — произношение и некоторые слова в Португалии другие (например, ônibus → autocarro, celular → telemóvel).
-                            </p>
+                                {tr('Речь в ролике бразильская — произношение и некоторые слова в Португалии другие (например, ônibus → autocarro, celular → telemóvel).', 'The speech in this video is Brazilian — pronunciation and some words differ in Portugal (e.g. ônibus → autocarro, celular → telemóvel).')}</p>
                         )}
                     </header>
 
@@ -261,7 +260,7 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-900/20">
                             <div className="mb-2 flex items-center gap-3">
                                 <LoaderIcon className="h-5 w-5 animate-spin text-emerald-600" />
-                                <p className="font-bold text-emerald-800 dark:text-emerald-300">Создаём карточку {generating.current} из {generating.total}: <span className="font-serif">{generating.term}</span></p>
+                                <p className="font-bold text-emerald-800 dark:text-emerald-300">{tr('Создаём карточку', 'Creating the card')} {generating.current} {tr('из', 'of')} {generating.total}: <span className="font-serif">{generating.term}</span></p>
                             </div>
                             <div className="h-2 overflow-hidden rounded-full bg-emerald-100 dark:bg-emerald-900/40">
                                 <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${((generating.current - 1) / generating.total) * 100}%` }} />
@@ -270,17 +269,17 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                     )}
                     {!generating && justCreated.length > 0 && (
                         <div className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-800 dark:bg-emerald-900/20">
-                            <p className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-300"><CheckCircleIcon className="h-6 w-6" /> Готово! Новых карточек: {justCreated.length}</p>
-                            <button onClick={() => onStudyCards(justCreated)} className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-700">Учить сейчас</button>
+                            <p className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-300"><CheckCircleIcon className="h-6 w-6" /> {tr('Готово! Новых карточек:', 'Done! New cards:')} {justCreated.length}</p>
+                            <button onClick={() => onStudyCards(justCreated)} className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-700">{tr('Учить сейчас', 'Study now')}</button>
                         </div>
                     )}
 
                     <section>
                         <div className="mb-2 flex items-center justify-between">
-                            <h3 className="font-bold text-slate-800 dark:text-white">Слова и фразы из ролика</h3>
+                            <h3 className="font-bold text-slate-800 dark:text-white">{tr('Слова и фразы из ролика', 'Words and phrases from the video')}</h3>
                             <div className="flex gap-2 text-xs font-bold">
-                                <button onClick={() => setSelected(new Set(items.map((it, i) => (inCards(it.term) ? -1 : i)).filter(i => i >= 0)))} className="text-emerald-600 hover:underline">Выбрать новые</button>
-                                <button onClick={() => setSelected(new Set())} className="text-slate-400 hover:underline">Снять</button>
+                                <button onClick={() => setSelected(new Set(items.map((it, i) => (inCards(it.term) ? -1 : i)).filter(i => i >= 0)))} className="text-emerald-600 hover:underline">{tr('Выбрать новые', 'Select new')}</button>
+                                <button onClick={() => setSelected(new Set())} className="text-slate-400 hover:underline">{tr('Снять', 'Clear')}</button>
                             </div>
                         </div>
                         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800">
@@ -298,9 +297,9 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                                         <div className="min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <span className="font-serif text-lg font-bold text-slate-800 dark:text-white">{item.term}</span>
-                                                <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${item.kind === 'phrase' ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>{item.kind === 'phrase' ? 'фраза' : 'слово'}</span>
-                                                {rank && <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" title="Место в частотном словаре">#{rank}</span>}
-                                                {have && <span className="text-[11px] font-bold text-emerald-600">в карточках</span>}
+                                                <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${item.kind === 'phrase' ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>{item.kind === 'phrase' ? tr('фраза', 'phrase') : tr('слово', 'word')}</span>
+                                                {rank && <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" title={tr('Место в частотном словаре', 'Position in the frequency dictionary')}>#{rank}</span>}
+                                                {have && <span className="text-[11px] font-bold text-emerald-600">{tr('в карточках', 'in cards')}</span>}
                                             </div>
                                             <p className="text-sm text-slate-600 dark:text-slate-300">{item.translation}</p>
                                             {item.note && <p className="text-xs text-amber-700 dark:text-amber-300">{item.note}</p>}
@@ -316,14 +315,14 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                         </ul>
                         <button onClick={handleCreateCards} disabled={selected.size === 0 || !!generating}
                             className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-4 text-lg font-bold text-white shadow-lg hover:bg-emerald-700 disabled:opacity-50">
-                            <SparklesIcon className="h-5 w-5" /> Создать карточки ({selected.size})
+                            <SparklesIcon className="h-5 w-5" /> {tr('Создать карточки (', 'Create cards (')}{selected.size})
                         </button>
-                        <p className="mt-2 text-xs text-slate-400">В карточке первым примером будет реплика из ролика{lesson.videoId ? ' с переходом к этому моменту видео' : ''}. Карточки попадут в папку «Видео: {lesson.title}».</p>
+                        <p className="mt-2 text-xs text-slate-400">{tr('В карточке первым примером будет реплика из ролика', 'The first example on the card will be the line from the video')}{lesson.videoId ? tr(' с переходом к этому моменту видео', ' with a jump to that moment in the video') : ''}{tr('. Карточки попадут в папку «Видео:', '. Cards go into the folder “Video:')} {lesson.title}».</p>
                     </section>
 
                     <section>
                         <button onClick={() => setShowTranscript(v => !v)} className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-200">
-                            <BookIcon className="h-4 w-4" /> Расшифровка ({lines.length} реплик) {showTranscript ? '▲' : '▼'}
+                            <BookIcon className="h-4 w-4" /> {tr('Расшифровка (', 'Transcript (')}{lines.length} {tr('реплик)', 'lines)')} {showTranscript ? '▲' : '▼'}
                         </button>
                         {showTranscript && (
                             <ol className="mt-2 space-y-1 rounded-2xl border border-slate-200 bg-white p-4 text-sm dark:border-slate-700 dark:bg-slate-800">
@@ -347,23 +346,22 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
             <div className="mx-auto max-w-3xl space-y-5">
                 <header className="flex items-end justify-between gap-4">
                     <div>
-                        <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">Видеоуроки</h2>
-                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Расшифровка ролика → ключевые слова и фразы → карточки с репликами из видео.</p>
+                        <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">{tr('Видеоуроки', 'Video lessons')}</h2>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{tr('Расшифровка ролика → ключевые слова и фразы → карточки с репликами из видео.', 'Video transcript → key words and phrases → cards with lines from the video.')}</p>
                     </div>
                     <button onClick={() => setMode('new')} className="flex flex-shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-bold text-white shadow hover:bg-emerald-700">
-                        <PlusIcon className="h-5 w-5" /> Новый
-                    </button>
+                        <PlusIcon className="h-5 w-5" /> {tr('Новый', 'New')}</button>
                 </header>
                 {!synced && userId && userId !== 'offline' && (
                     <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-                        Уроки сейчас сохраняются только в этом браузере. Чтобы они были на всех устройствах, запустите в Supabase скрипт <code>supabase/migrations/20261126_video_lessons.sql</code>.
+                        {tr('Уроки сейчас сохраняются только в этом браузере. Чтобы они были на всех устройствах, запустите в Supabase скрипт', 'Lessons are currently saved only in this browser. To have them on all your devices, run this script in Supabase:')} <code>supabase/migrations/20261126_video_lessons.sql</code>.
                     </p>
                 )}
                 {lessons.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-600">
                         <VolumeIcon className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-                        <p className="mb-4 text-slate-500">Пока нет уроков. Возьмите ролик на португальском — например, про банк или поход к врачу — и вставьте его расшифровку.</p>
-                        <button onClick={() => setMode('new')} className="rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white hover:bg-emerald-700">Создать первый урок</button>
+                        <p className="mb-4 text-slate-500">{tr('Пока нет уроков. Возьмите ролик на португальском — например, про банк или поход к врачу — и вставьте его расшифровку.', 'No lessons yet. Take a video in Portuguese — say, about the bank or a visit to the doctor — and paste its transcript.')}</p>
+                        <button onClick={() => setMode('new')} className="rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white hover:bg-emerald-700">{tr('Создать первый урок', 'Create your first lesson')}</button>
                     </div>
                 ) : (
                     <ul className="grid gap-3 sm:grid-cols-2">
@@ -378,7 +376,7 @@ const LessonsView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                                         <p className="mt-1 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{l.analysis.summary}</p>
                                         <div className="mt-3 flex items-center gap-2 text-xs">
                                             <span className={`rounded-md px-1.5 py-0.5 font-bold ${v.cls}`}>{v.text}</span>
-                                            <span className="text-slate-400">в карточках {have}/{total}</span>
+                                            <span className="text-slate-400">{tr('в карточках', 'in cards')} {have}/{total}</span>
                                             <span className="ml-auto text-slate-400">{new Date(l.createdAt).toLocaleDateString()}</span>
                                         </div>
                                     </button>

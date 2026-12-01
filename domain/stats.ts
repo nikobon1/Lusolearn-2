@@ -5,6 +5,7 @@ import { TEMPLATES, SITUATIONS, Situation } from './phraseTemplates';
 import { TENSE_LABELS, Tense } from './conjugation';
 import type { ReviewRating } from './srs';
 
+import { tr } from '../lib/i18n';
 const DAY = 86_400_000;
 
 export interface ReviewRecord {
@@ -20,10 +21,10 @@ export interface ReviewRecord {
 
 export type Stage = 'new' | 'learning' | 'known' | 'solid';
 export const STAGE_LABELS: Record<Stage, { label: string; hint: string }> = {
-    new: { label: 'Новые', hint: 'ещё не изучали' },
-    learning: { label: 'Учу', hint: 'интервал меньше недели' },
-    known: { label: 'Знаю', hint: 'интервал 1–3 недели' },
-    solid: { label: 'Закреплено', hint: 'интервал больше 3 недель' },
+    new: { label: tr('Новые', 'New'), hint: tr('ещё не изучали', 'not studied yet') },
+    learning: { label: tr('Учу', 'Learning'), hint: tr('интервал меньше недели', 'interval under a week') },
+    known: { label: tr('Знаю', 'Known'), hint: tr('интервал 1–3 недели', 'interval of 1–3 weeks') },
+    solid: { label: tr('Закреплено', 'Mastered'), hint: tr('интервал больше 3 недель', 'interval over 3 weeks') },
 };
 
 export const stageOf = (card: Flashcard): Stage =>
@@ -119,12 +120,12 @@ export const accuracyAdvice = (acc: Accuracy, newPerDay: number): AccuracyAdvice
     if (acc.total < 20) return null;
     if (acc.share < 0.8) {
         const fewer = Math.max(3, Math.min(newPerDay - 5, 5));
-        return { tone: 'low', text: 'Слова забываются чаще нормы — новых слов многовато. Стоит снизить темп, пока повторения не устоятся.', suggestNewPerDay: newPerDay > 5 ? fewer : undefined };
+        return { tone: 'low', text: tr('Слова забываются чаще нормы — новых слов многовато. Стоит снизить темп, пока повторения не устоятся.', 'You\'re forgetting words more often than normal — a few too many new words. Worth slowing down until the reviews settle.'), suggestNewPerDay: newPerDay > 5 ? fewer : undefined };
     }
     if (acc.share > 0.95) {
-        return { tone: 'high', text: 'Почти всё вспоминаете с первого раза — можно брать больше новых слов.', suggestNewPerDay: newPerDay < 20 ? Math.min(20, newPerDay + 5) : undefined };
+        return { tone: 'high', text: tr('Почти всё вспоминаете с первого раза — можно брать больше новых слов.', 'You recall almost everything on the first try — you can take on more new words.'), suggestNewPerDay: newPerDay < 20 ? Math.min(20, newPerDay + 5) : undefined };
     }
-    return { tone: 'ok', text: 'Отличный баланс: слова закрепляются, а новые не перегружают.' };
+    return { tone: 'ok', text: tr('Отличный баланс: слова закрепляются, а новые не перегружают.', 'Great balance: words are sticking and new ones aren\'t overloading you.') };
 };
 
 // ---------- Hard words ----------

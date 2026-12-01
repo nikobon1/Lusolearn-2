@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { sounds } from '../lib/sounds';
 import { transcribeAudio, comparePronunciation, PronunciationScore, TranscriptionResult } from '../services/speechRecognition';
 
+import { tr } from '../lib/i18n';
 interface UseSpeechRecordingResult {
     isRecording: boolean;
     isProcessing: boolean;
@@ -144,11 +145,11 @@ export function useSpeechRecording(): UseSpeechRecordingResult {
         } catch (err: any) {
             console.error('[Speech] ❌ Microphone error:', err);
             if (err.name === 'NotAllowedError') {
-                setError('Доступ к микрофону запрещён. Разрешите доступ в настройках браузера.');
+                setError(tr('Доступ к микрофону запрещён. Разрешите доступ в настройках браузера.', 'Microphone access is blocked. Allow it in your browser settings.'));
             } else if (err.name === 'NotFoundError') {
-                setError('Микрофон не найден. Подключите микрофон и попробуйте снова.');
+                setError(tr('Микрофон не найден. Подключите микрофон и попробуйте снова.', 'No microphone found. Connect a microphone and try again.'));
             } else {
-                setError('Ошибка при доступе к микрофону: ' + err.message);
+                setError(tr('Ошибка при доступе к микрофону: ', 'Microphone error: ') + err.message);
             }
         }
     }, [recordingUrl, startMeter]);
@@ -195,7 +196,7 @@ export function useSpeechRecording(): UseSpeechRecordingResult {
                     console.log('[Speech] 💾 Total blob size:', audioBlob.size, 'bytes');
 
                     if (audioBlob.size < 1000) {
-                        setError('Запись слишком короткая. Попробуйте говорить громче.');
+                        setError(tr('Запись слишком короткая. Попробуйте говорить громче.', 'The recording is too short. Try speaking louder.'));
                         sounds.error();
                         setIsProcessing(false);
                         resolve(null);
@@ -211,7 +212,7 @@ export function useSpeechRecording(): UseSpeechRecordingResult {
                     setTranscription(transcriptionResult);
 
                     if (!transcriptionResult.transcript) {
-                        setError('Речь не распознана. Попробуйте говорить чётче.');
+                        setError(tr('Речь не распознана. Попробуйте говорить чётче.', 'Speech not recognised. Try speaking more clearly.'));
                         sounds.error();
                         setIsProcessing(false);
                         resolve(null);
@@ -225,7 +226,7 @@ export function useSpeechRecording(): UseSpeechRecordingResult {
 
                 } catch (err: any) {
                     console.error('[Speech] ❌ Processing error:', err);
-                    setError('Ошибка обработки: ' + err.message);
+                    setError(tr('Ошибка обработки: ', 'Processing error: ') + err.message);
                     sounds.error();
                     setIsProcessing(false);
                     resolve(null);

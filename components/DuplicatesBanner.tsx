@@ -6,6 +6,7 @@ import { deleteFlashcardsByIds, updateFlashcardMerged } from '../services/reposi
 import { notifyError, notifySuccess } from '../lib/notifications';
 import { LoaderIcon } from './Icons';
 
+import { tr } from '../lib/i18n';
 interface Props {
     cards: Flashcard[];
     setCards: React.Dispatch<React.SetStateAction<Flashcard[]>>;
@@ -27,7 +28,7 @@ const DuplicatesBanner: React.FC<Props> = ({ cards, setCards, session }) => {
     const merge = async () => {
         if (busy) return;
         const words = groups.map(g => g.keep.originalTerm).join(', ');
-        if (!window.confirm(`Объединить повторяющиеся карточки?\n\n${words}\n\nОстанется по одной карточке на слово: с лучшим прогрессом повторений, а папки, теги и примеры (в том числе из видео) перенесутся в неё. Лишние копии (${extra}) будут удалены.`)) return;
+        if (!window.confirm(tr(`Объединить повторяющиеся карточки?\n\n${words}\n\nОстанется по одной карточке на слово: с лучшим прогрессом повторений, а папки, теги и примеры (в том числе из видео) перенесутся в неё. Лишние копии (${extra}) будут удалены.`, `Merge duplicate cards?\n\n${words}\n\nOne card per word will remain — the one with the best review progress; folders, tags and examples (including from videos) move into it. The extra copies (${extra}) will be deleted.`))) return;
         setBusy(true);
         const merged = groups.map(mergeGroup);
         const removeIds = new Set<string>(groups.flatMap(g => g.remove.map(c => c.id)));
@@ -42,10 +43,10 @@ const DuplicatesBanner: React.FC<Props> = ({ cards, setCards, session }) => {
                 if (error) throw error;
             }
             setCards(prev => prev.filter(c => !removeIds.has(c.id)).map(c => mergedById.get(c.id) || c));
-            notifySuccess(`Объединено: ${groups.length} ${groups.length === 1 ? 'слово' : 'слов'}, удалено копий: ${extra}`);
+            notifySuccess(tr(`Объединено: ${groups.length} ${groups.length === 1 ? 'слово' : 'слов'}, удалено копий: ${extra}`, `Merged: ${groups.length} ${groups.length === 1 ? 'word' : 'words'}, copies deleted: ${extra}`));
         } catch (error) {
             console.error('Merging duplicates failed', error);
-            notifyError('Не удалось объединить карточки. Попробуйте ещё раз.');
+            notifyError(tr('Не удалось объединить карточки. Попробуйте ещё раз.', 'Couldn\'t merge the cards. Please try again.'));
         } finally {
             setBusy(false);
         }
@@ -53,10 +54,9 @@ const DuplicatesBanner: React.FC<Props> = ({ cards, setCards, session }) => {
 
     return (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
-            <p className="font-bold text-amber-900 dark:text-amber-200">Повторяющиеся карточки: {groups.length} {groups.length === 1 ? 'слово' : 'слов'}</p>
+            <p className="font-bold text-amber-900 dark:text-amber-200">{tr('Повторяющиеся карточки:', 'Duplicate cards:')} {groups.length} {groups.length === 1 ? tr('слово', 'word') : tr('слов', 'words')}</p>
             <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
-                Одно и то же слово добавлено несколько раз — из-за этого в повторении карточка может «вернуться» сразу после ответа.
-            </p>
+                {tr('Одно и то же слово добавлено несколько раз — из-за этого в повторении карточка может «вернуться» сразу после ответа.', 'The same word was added several times — so in reviews a card may “come back” right after you answer it.')}</p>
             {open && (
                 <ul className="mt-2 max-h-40 space-y-0.5 overflow-y-auto text-sm text-amber-900 dark:text-amber-200">
                     {groups.map(g => <li key={g.key}><b>{g.keep.originalTerm}</b> × {g.remove.length + 1}</li>)}
@@ -64,11 +64,10 @@ const DuplicatesBanner: React.FC<Props> = ({ cards, setCards, session }) => {
             )}
             <div className="mt-3 flex gap-2">
                 <button onClick={() => setOpen(v => !v)} className="rounded-xl bg-white px-3 py-2 text-sm font-bold text-amber-800 hover:bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200">
-                    {open ? 'Скрыть' : 'Показать'}
+                    {open ? tr('Скрыть', 'Hide') : tr('Показать', 'Show')}
                 </button>
                 <button onClick={merge} disabled={busy} className="flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-700 disabled:opacity-50">
-                    {busy && <LoaderIcon className="h-4 w-4 animate-spin" />} Объединить
-                </button>
+                    {busy && <LoaderIcon className="h-4 w-4 animate-spin" />} {tr('Объединить', 'Merge')}</button>
             </div>
         </div>
     );
