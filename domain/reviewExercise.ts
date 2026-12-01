@@ -52,6 +52,28 @@ const levenshtein = (a: string, b: string): number => {
  * - article is optional ("casa" for "a casa")
  * - missing/wrong accents or one typo in a longer word -> "almost"
  */
+/**
+ * Card answers: like checkAnswer, but a slip only in accents counts as correct (`accentOnly` — show the right spelling),
+ * and a phrase template with «…» accepts the frame alone or the frame with any words in the slot.
+ * (The conjugation trainer keeps accents strict: falamos ≠ falámos.)
+ */
+export const checkCardAnswer = (input: string, expected: string): { verdict: AnswerVerdict; accentOnly: boolean } => {
+    const given = normalize(input);
+    if (!given) return { verdict: 'wrong', accentOnly: false };
+    if (expected.includes('…')) {
+        const [preRaw, postRaw = ''] = expected.split('…');
+        const pre = normalize(preRaw), post = normalize(postRaw);
+        const fits = (g: string, p: string, q: string) => g.startsWith(p) && g.endsWith(q) && g.length >= p.length + q.length;
+        if (fits(given, pre, post) || given === normalize(expected)) return { verdict: 'correct', accentOnly: false };
+        if (fits(removeAccents(given), removeAccents(pre), removeAccents(post))) return { verdict: 'correct', accentOnly: true };
+    }
+    const verdict = checkAnswer(input, expected);
+    if (verdict !== 'almost') return { verdict, accentOnly: false };
+    const target = normalize(expected);
+    const accentOnly = [given, stripArticle(given)].some(g => [target, stripArticle(target)].some(v => removeAccents(g) === removeAccents(v)));
+    return accentOnly ? { verdict: 'correct', accentOnly: true } : { verdict: 'almost', accentOnly: false };
+};
+
 export const checkAnswer = (input: string, expected: string): AnswerVerdict => {
     const given = normalize(input);
     const target = normalize(expected);
