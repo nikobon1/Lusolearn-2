@@ -3,6 +3,7 @@ import { generateContent, callWithRetry } from "./client";
 import { MODELS, thinkingFor } from '../shared/models';
 import { PhraseTemplate, sanitizeTemplate } from '../domain/phraseTemplates';
 import type { CefrLevel } from '../domain/reviewExercise';
+import { AI_LANG, lang } from '../lib/i18n';
 
 export interface GeneratedPhraseSet {
     label: string;
@@ -48,8 +49,8 @@ export const generatePhraseTemplates = async (opts: {
         required: ['label', 'emoji', 'templates'],
     };
 
-    const prompt = `You help a Russian speaker who lives in Portugal learn EUROPEAN Portuguese phrase templates (Portugal usage only: "autocarro", "pequeno-almoço", "estou a fazer", "se faz favor", "casa de banho"; never Brazilian forms).
-The learner's situation (in their words): "${opts.situation}".
+    const prompt = `You help a ${AI_LANG} speaker who lives in Portugal learn EUROPEAN Portuguese phrase templates (Portugal usage only: "autocarro", "pequeno-almoço", "estou a fazer", "se faz favor", "casa de banho"; never Brazilian forms).
+The learner's situation (in their words, may be in any language): "${opts.situation}".
 Learner level: ${opts.level || 'A2'} — keep phrases short and natural, the way people really speak in Portugal.
 
 Make ${count} DIFFERENT reusable phrase templates the learner would actually need in this situation (asking, explaining, reacting).
@@ -57,12 +58,12 @@ ${opts.existing?.length ? `They already have these — do NOT repeat them or mak
 
 Each template:
 - pt: the Portuguese pattern with EXACTLY ONE slot written as "…" (the Unicode ellipsis), e.g. "Queria …, se faz favor." or "A renda inclui …?". The slot is where the learner plugs in different words.
-- ru: Russian meaning of the pattern, with "…" in the same place.
-- note: one or two short sentences in Russian: when to use it, politeness, a grammar or usage point specific to Portugal.
-- examples: 4 full sentences made from the pattern by filling the slot ONLY — the text before and after "…" must stay exactly the same (same words, same punctuation). Each with a natural Russian translation (ru).
+- ru: ${AI_LANG} meaning of the pattern, with "…" in the same place.
+- note: one or two short sentences in ${AI_LANG}: when to use it, politeness, a grammar or usage point specific to Portugal.
+- examples: 4 full sentences made from the pattern by filling the slot ONLY — the text before and after "…" must stay exactly the same (same words, same punctuation). Each with a natural ${AI_LANG} translation (ru).
 
 Also return:
-- label: a short Russian name for the situation (2–4 words, capitalised), e.g. "Аренда квартиры".
+- label: a short ${AI_LANG} name for the situation (2–4 words, capitalised), e.g. ${lang === 'en' ? '"Renting a flat"' : '"Аренда квартиры"'}.
 - emoji: one emoji for it.`;
 
     const response = await callWithRetry(() => generateContent({

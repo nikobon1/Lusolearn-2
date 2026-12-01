@@ -7,7 +7,7 @@ import { MODELS, thinkingFor } from './models.js';
 
 export const CARD_DETAILS_MODEL = MODELS.text;
 
-export const buildCardDetailsRequest = (word: string, meaning?: string) => {
+export const buildCardDetailsRequest = (word: string, meaning?: string, explanationLang: 'Russian' | 'English' = 'Russian') => {
     const verbFormsSchema = {
         type: 'object',
         properties: {
@@ -76,7 +76,7 @@ export const buildCardDetailsRequest = (word: string, meaning?: string) => {
     const systemInstruction = `
     Create a study card for: "${word}".
     Target: European Portuguese.
-    Output Language for explanations: Russian.
+    Output Language for explanations: ${explanationLang}.
 
     Requirements:
     1. Definition in simple PT.
@@ -86,7 +86,7 @@ export const buildCardDetailsRequest = (word: string, meaning?: string) => {
        Example for "o pão": "a loaf of bread on a cutting board"; for "sentar-se": "a man in the middle of sitting down on a chair".
     3a. For abstract words, describe a simple everyday situation that makes the meaning obvious.
     3b. Never ask for text, letters or signs in the picture.
-    4. Grammar notes in Russian.
+    4. Grammar notes in ${explanationLang}.
     5. Frequency rank estimate.
     6. Conjugation if verb (Present, Perf, Imperf, Future).
       `;
@@ -96,7 +96,7 @@ export const buildCardDetailsRequest = (word: string, meaning?: string) => {
         contents: {
             parts: [{
                 text: meaning
-                    ? `Generate details for "${word}" in the meaning «${meaning}» (Russian). All examples and the definition must use this meaning.`
+                    ? `Generate details for "${word}" in the meaning «${meaning}» (${explanationLang}). All examples and the definition must use this meaning.`
                     : `Generate details for "${word}"`,
             }],
         },

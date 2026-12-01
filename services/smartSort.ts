@@ -2,6 +2,7 @@ import { Type } from "./geminiSchema";
 import { generateContent, callWithRetry } from "./client";
 import { Flashcard, Folder } from "../types";
 import { MODELS, thinkingFor } from '../shared/models';
+import { AI_LANG, lang } from '../lib/i18n';
 
 export interface SmartSortSuggestion {
     action: 'move' | 'create';
@@ -30,7 +31,7 @@ export const suggestSmartSorting = async (cards: Flashcard[], folders: Folder[])
         }
     };
 
-    const prompt = `Sort these cards into folders. Create new folders (in Russian) if needed for clusters > 1 card.`;
+    const prompt = `Sort these cards into folders. Create new folders (in ${AI_LANG}) if needed for clusters > 1 card.`;
 
     const response = await callWithRetry(() => generateContent({
         model: MODELS.textLite,

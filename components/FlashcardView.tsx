@@ -13,8 +13,8 @@ import { Exercise } from '../domain/reviewExercise';
 import ReviewFront, { AnswerResult } from './ReviewFront';
 import { describeAiError } from '../services/client';
 
-import { tr } from '../lib/i18n';
-const DEFINITION_CACHE_KEY = 'luso_definition_ru';
+import { lang, tr } from '../lib/i18n';
+const DEFINITION_CACHE_KEY = lang === 'en' ? 'luso_definition_en' : 'luso_definition_ru';
 const readDefinitionCache = (): Record<string, string> => {
     try { return JSON.parse(localStorage.getItem(DEFINITION_CACHE_KEY) || '{}'); } catch { return {}; }
 };
@@ -97,7 +97,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
         if (!source) return;
         setDefinitionRu({ shown: true, loading: true });
         try {
-            const ru = await translateExplanationToRussian(source);
+            const ru = await translateExplanationToRussian(source, true);
             writeDefinitionCache(source, ru);
             setDefinitionRu({ shown: true, text: ru });
         } catch (error) {
@@ -402,7 +402,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                             disabled={definitionRu.loading}
                                             className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition-colors ${definitionRu.shown ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300'}`}
                                         >
-                                            {definitionRu.loading ? <LoaderIcon className="h-3 w-3 animate-spin" /> : '🇷🇺'} {definitionRu.shown ? tr('Скрыть перевод', 'Hide translation') : tr('Перевод', 'Translation')}
+                                            {definitionRu.loading ? <LoaderIcon className="h-3 w-3 animate-spin" /> : (lang === 'en' ? '🇬🇧' : '🇷🇺')} {definitionRu.shown ? tr('Скрыть перевод', 'Hide translation') : tr('Перевод', 'Translation')}
                                         </button>
                                     </div>
                                     <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-700">

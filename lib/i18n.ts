@@ -52,3 +52,6 @@ export const setLang = (next: Lang, explicit = true) => {
     try { localStorage.setItem(KEY, JSON.stringify({ lang: next, explicit })); } catch { /* storage unavailable */ }
     if (next !== lang) window.location.reload();
 };
+
+/** Language the AI writes translations and explanations in (prompts are in English). */
+export const AI_LANG: 'Russian' | 'English' = lang === 'en' ? 'English' : 'Russian';
