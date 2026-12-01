@@ -8,6 +8,7 @@ import {
 import { useFrequencyProgress } from '../hooks/useFrequencyProgress';
 import { speechCoverage } from '../domain/stats';
 import { buildFlashcard } from '../services/cardFactory';
+import { findWordsWithoutPictures, pregenerateImages } from '../services/images';
 import { describeAiError } from '../services/client';
 import { notifyError, notifySuccess } from '../lib/notifications';
 import { CheckCircleIcon, LoaderIcon, PlusIcon, SearchIcon, SparklesIcon, TargetIcon, XIcon } from './Icons';
@@ -85,6 +86,8 @@ const FrequencyPathView: React.FC<Props> = ({ cards, userId, onCardsCreated, ens
     const [showSettings, setShowSettings] = useState(!!initialFocus && initialFocus !== 'all');
 
     const [generating, setGenerating] = useState<{ current: number; total: number; word: string } | null>(null);
+    // Pictures drawn in advance for the next words
+    const [pregen, setPregen] = useState<{ stage: 'checking' } | { stage: 'confirm'; words: FrequencyEntry[] } | { stage: 'drawing'; done: number; total: number } | { stage: 'done'; text: string } | null>(null);
     const [justCreated, setJustCreated] = useState<Flashcard[]>([]);
     const isMounted = useRef(true);
 
@@ -117,6 +120,29 @@ const FrequencyPathView: React.FC<Props> = ({ cards, userId, onCardsCreated, ens
         if (!dictionary) return [];
         return getNextBatch(dictionary, cardKeys, knownKeys, goalReached ? dailyGoal : remainingToday, focus);
     }, [dictionary, cardKeys, knownKeys, remainingToday, goalReached, dailyGoal, focus]);
+
+    const PREGEN_COUNT = 100;
+    const checkPregen = async () => {
+        if (!dictionary) return;
+        setPregen({ stage: 'checking' });
+        try {
+            const next = getNextBatch(dictionary, cardKeys, knownKeys, PREGEN_COUNT, focus);
+            const missing = new Set(await findWordsWithoutPictures(next.map(e => e.w)));
+            const words = next.filter(e => missing.has(e.w));
+            setPregen(words.length ? { stage: 'confirm', words } : { stage: 'done', text: `У следующих ${next.length} слов картинки уже есть.` });
+        } catch {
+            setPregen({ stage: 'done', text: 'Не удалось проверить картинки. Попробуйте ещё раз.' });
+        }
+    };
+    const runPregen = async (words: FrequencyEntry[]) => {
+        setPregen({ stage: 'drawing', done: 0, total: words.length });
+        try {
+            const r = await pregenerateImages(words.map(e => ({ word: e.w, translation: e.ru })), (done, total) => setPregen({ stage: 'drawing', done, total }));
+            setPregen({ stage: 'done', text: r.failed ? `Готово: ${r.drawn} картинок, не получилось: ${r.failed} — запустите ещё раз.` : `Готово: нарисовано ${r.drawn} картинок. Эти слова получат картинку сразу при добавлении.` });
+        } catch (error) {
+            setPregen({ stage: 'done', text: describeAiError(error, 'Рисование прервалось. Готовые картинки сохранены — запустите ещё раз.') });
+        }
+    };
 
     const coverage = useMemo(
         () => dictionary ? getCoverageLevels(dictionary, cardKeys, knownKeys) : [],
@@ -391,6 +417,34 @@ const FrequencyPathView: React.FC<Props> = ({ cards, userId, onCardsCreated, ens
                                                 </button>
                                             ))}
                                         </div>
+                                    <div className="rounded-xl bg-purple-50 p-3 dark:bg-purple-900/20">
+                                        <p className="text-xs font-bold text-purple-800 dark:text-purple-200">🖼️ Картинки заранее</p>
+                                        <p className="mb-2 text-xs text-purple-700/80 dark:text-purple-300/80">Нарисовать картинки для следующих {PREGEN_COUNT} слов этой подборки — тогда новые карточки будут создаваться быстрее и сразу с картинкой.</p>
+                                        {!pregen && <button onClick={checkPregen} className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-purple-700">Проверить, сколько нужно</button>}
+                                        {pregen?.stage === 'checking' && <p className="flex items-center gap-2 text-xs text-purple-700 dark:text-purple-300"><LoaderIcon className="h-3 w-3 animate-spin" /> Проверяю общую базу…</p>}
+                                        {pregen?.stage === 'confirm' && (
+                                            <div className="space-y-2">
+                                                <p className="text-xs text-purple-800 dark:text-purple-200">Нужно нарисовать <b>{pregen.words.length}</b> (остальные уже есть): ≈ ${(pregen.words.length * 0.034).toFixed(2).replace('.', ',')}, ~{Math.max(1, Math.round(pregen.words.length * 4 / 3 / 60))} мин. Не закрывайте приложение.</p>
+                                                <p className="line-clamp-2 text-[11px] text-purple-700/70 dark:text-purple-300/70">{pregen.words.slice(0, 12).map(e => e.w).join(', ')}{pregen.words.length > 12 ? '…' : ''}</p>
+                                                <div className="flex gap-2">
+                                                    <button onClick={() => runPregen(pregen.words)} className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-purple-700">Нарисовать</button>
+                                                    <button onClick={() => setPregen(null)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-purple-700 dark:text-purple-300">Отмена</button>
+                                                </div>
+                                            </div>
+                                        )}
+                                        {pregen?.stage === 'drawing' && (
+                                            <div className="space-y-1">
+                                                <p className="flex items-center gap-2 text-xs text-purple-800 dark:text-purple-200"><LoaderIcon className="h-3 w-3 animate-spin" /> Рисую: {pregen.done} из {pregen.total}</p>
+                                                <div className="h-1.5 overflow-hidden rounded-full bg-purple-200 dark:bg-purple-900"><div className="h-full bg-purple-600 transition-all" style={{ width: `${(pregen.done / pregen.total) * 100}%` }} /></div>
+                                            </div>
+                                        )}
+                                        {pregen?.stage === 'done' && (
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <p className="text-xs text-purple-800 dark:text-purple-200">{pregen.text}</p>
+                                                <button onClick={() => setPregen(null)} className="text-xs font-bold text-purple-700 underline dark:text-purple-300">OK</button>
+                                            </div>
+                                        )}
+                                    </div>
                                     </div>
                                 </div>
                             )}

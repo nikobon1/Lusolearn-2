@@ -128,3 +128,50 @@ export const regenerateMissingImages = async (
     await Promise.all(Array.from({ length: 3 }, worker));
     return regenerated;
 };
+
+/**
+ * Draws pictures in advance for words the learner will add later (e.g. the next words of «С нуля»),
+ * so cards made from them get a picture instantly. Words already drawn in the current style are skipped.
+ * Scenes come from the shared word base when the word is there.
+ */
+export const findWordsWithoutPictures = async (words: string[]): Promise<string[]> => {
+    const missing: string[] = [];
+    const queue = [...words];
+    const worker = async () => {
+        while (queue.length) {
+            const w = queue.shift()!;
+            if (!(await findGlobalImage(w))) missing.push(w);
+        }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    return words.filter(w => missing.includes(w));
+};
+
+export const pregenerateImages = async (
+    entries: Array<{ word: string; translation: string }>,
+    onProgress: (done: number, total: number, word: string) => void,
+): Promise<{ drawn: number; failed: number }> => {
+    const { normalizeTerm } = await import('../shared/wordKeys');
+    const scenes = new Map<string, string>();
+    const { data } = await supabase.from('word_entries').select('term_key, image_prompt').in('term_key', entries.map(e => normalizeTerm(e.word)));
+    (data || []).forEach((r: { term_key: string; image_prompt: string | null }) => { if (r.image_prompt && !scenes.has(r.term_key)) scenes.set(r.term_key, r.image_prompt); });
+
+    let done = 0, drawn = 0, failed = 0;
+    const queue = [...entries];
+    const worker = async () => {
+        while (queue.length) {
+            const e = queue.shift()!;
+            try {
+                const scene = scenes.get(normalizeTerm(e.word)) || defaultScene(e.word, e.translation);
+                const url = await getOrGenerateImage(buildImagePrompt(scene), e.word);
+                if (url.startsWith('http')) drawn++; else failed++; // data: URL = not saved to the shared base
+            } catch (error) {
+                failed++;
+                if (isAiAccountError(error)) { queue.length = 0; throw error; }
+            }
+            onProgress(++done, entries.length, e.word);
+        }
+    };
+    await Promise.all(Array.from({ length: 3 }, worker));
+    return { drawn, failed };
+};
