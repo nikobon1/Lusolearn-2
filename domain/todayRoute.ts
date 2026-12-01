@@ -3,6 +3,7 @@ import { PracticeEntry, answeredOn, dayKey, practiceDays } from './practiceLog';
 import { Situation, SITUATIONS, TEMPLATES } from './phraseTemplates';
 import type { Topic } from './frequencyDictionary';
 
+import { tr } from '../lib/i18n';
 /**
  * "Занятие на сегодня": a short route through the day so the learner never has to decide what to do.
  * Order follows the evidence: retrieval of due items first (forgetting is the most urgent),
@@ -86,8 +87,8 @@ export const buildTodayRoute = ({ summary, settings, entries, todayTopics, hasVe
     if (reviewsTotal > 0) {
         steps.push({
             id: 'reviews',
-            title: 'Повторить слова',
-            detail: summary.reviewsLeft > 0 ? `${summary.reviewsLeft} к повторению` : `${summary.reviewsDone} повторено`,
+            title: tr('Повторить слова', 'Review words'),
+            detail: summary.reviewsLeft > 0 ? tr(`${summary.reviewsLeft} к повторению`, `${summary.reviewsLeft} to review`) : tr(`${summary.reviewsDone} повторено`, `${summary.reviewsDone} reviewed`),
             minutes: Math.ceil(summary.reviewsLeft * 10 / 60),
             done: summary.reviewsLeft === 0,
         });
@@ -97,20 +98,20 @@ export const buildTodayRoute = ({ summary, settings, entries, todayTopics, hasVe
     if (settings.newPerDay > 0) {
         if (summary.newPaused) {
             steps.push({
-                id: 'new', title: 'Новые слова', detail: 'Сегодня пропускаем: сначала разберём накопившиеся повторения',
+                id: 'new', title: tr('Новые слова', 'New words'), detail: tr('Сегодня пропускаем: сначала разберём накопившиеся повторения', 'Skipping today: first we\'ll clear the reviews that have piled up'),
                 minutes: 0, done: false, skipped: true,
             });
         } else if (summary.newLeft > 0 || summary.newDone > 0) {
             steps.push({
                 id: 'new',
-                title: 'Новые слова',
-                detail: summary.newLeft > 0 ? `${summary.newLeft} новых` : `${summary.newDone} выучено`,
+                title: tr('Новые слова', 'New words'),
+                detail: summary.newLeft > 0 ? tr(`${summary.newLeft} новых`, `${summary.newLeft} new`) : tr(`${summary.newDone} выучено`, `${summary.newDone} learned`),
                 minutes: Math.ceil(summary.newLeft * 25 / 60),
                 done: summary.newLeft === 0,
             });
         } else {
             steps.push({
-                id: 'addWords', title: 'Добавить новые слова', detail: 'Новые карточки закончились — возьмите следующие в «С нуля»',
+                id: 'addWords', title: tr('Добавить новые слова', 'Add new words'), detail: tr('Новые карточки закончились — возьмите следующие в «С нуля»', 'No new cards left — take the next ones in “From zero”'),
                 minutes: 1, done: false, optional: true,
             });
         }
@@ -121,10 +122,10 @@ export const buildTodayRoute = ({ summary, settings, entries, todayTopics, hasVe
     const situation = pickSituation(entries, todayTopics, now);
     steps.push({
         id: 'phrases',
-        title: 'Сказать фразами',
+        title: tr('Сказать фразами', 'Say it in phrases'),
         detail: phrasesToday >= PHRASES_PER_DAY
-            ? `${phrasesToday} фраз собрано`
-            : `${PHRASES_PER_DAY - phrasesToday} фраз · ${situationLabel(situation)}`,
+            ? tr(`${phrasesToday} фраз собрано`, `${phrasesToday} phrases built`)
+            : tr(`${PHRASES_PER_DAY - phrasesToday} фраз · ${situationLabel(situation)}`, `${PHRASES_PER_DAY - phrasesToday} phrases · ${situationLabel(situation)}`),
         minutes: phrasesToday >= PHRASES_PER_DAY ? 0 : 3,
         done: phrasesToday >= PHRASES_PER_DAY,
         situation,
@@ -136,10 +137,10 @@ export const buildTodayRoute = ({ summary, settings, entries, todayTopics, hasVe
     if (conjToday > 0 || !conjYesterday) {
         steps.push({
             id: 'conjugation',
-            title: 'Глаголы',
+            title: tr('Глаголы', 'Verbs'),
             detail: conjToday >= CONJUGATIONS_PER_DAY
-                ? `${conjToday} форм`
-                : `${CONJUGATIONS_PER_DAY - conjToday} форм · ${hasVerbs ? 'ваши глаголы' : 'самые частые глаголы'}`,
+                ? tr(`${conjToday} форм`, `${conjToday} forms`)
+                : tr(`${CONJUGATIONS_PER_DAY - conjToday} форм · ${hasVerbs ? 'ваши глаголы' : 'самые частые глаголы'}`, `${CONJUGATIONS_PER_DAY - conjToday} forms · ${hasVerbs ? 'your verbs' : 'the most common verbs'}`),
             minutes: conjToday >= CONJUGATIONS_PER_DAY ? 0 : 2,
             done: conjToday >= CONJUGATIONS_PER_DAY,
         });
@@ -149,8 +150,8 @@ export const buildTodayRoute = ({ summary, settings, entries, todayTopics, hasVe
     if (story) {
         steps.push({
             id: 'story',
-            title: 'Прочитать историю',
-            detail: story.done ? 'прочитано' : `серия ${story.episode} · ваши новые слова в тексте`,
+            title: tr('Прочитать историю', 'Read a story'),
+            detail: story.done ? tr('прочитано', 'read') : tr(`серия ${story.episode} · ваши новые слова в тексте`, `episode ${story.episode} · your new words in a text`),
             minutes: story.done ? 0 : 3,
             done: story.done,
             optional: true,

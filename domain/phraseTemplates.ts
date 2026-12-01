@@ -4,6 +4,8 @@
  * Each template is a reusable chunk with a slot and ready-made fillers.
  */
 
+import { tr } from '../lib/i18n';
+
 export type BuiltinSituation = 'cafe' | 'shop' | 'transport' | 'health' | 'admin' | 'talk';
 /** Built-in id or a learner's own situation id ("u-…") */
 export type Situation = string;
@@ -11,12 +13,12 @@ export type Situation = string;
 export interface SituationInfo { id: Situation; label: string; emoji: string }
 
 export const SITUATIONS: { id: BuiltinSituation; label: string; emoji: string }[] = [
-    { id: 'cafe', label: 'Кафе и ресторан', emoji: '☕' },
-    { id: 'shop', label: 'Магазин', emoji: '🛒' },
-    { id: 'transport', label: 'Транспорт и город', emoji: '🚌' },
-    { id: 'health', label: 'Врач и аптека', emoji: '💊' },
-    { id: 'admin', label: 'Документы и услуги', emoji: '📄' },
-    { id: 'talk', label: 'Общение', emoji: '💬' },
+    { id: 'cafe', label: tr('Кафе и ресторан', 'Café and restaurant'), emoji: '☕' },
+    { id: 'shop', label: tr('Магазин', 'Shop'), emoji: '🛒' },
+    { id: 'transport', label: tr('Транспорт и город', 'Transport and city'), emoji: '🚌' },
+    { id: 'health', label: tr('Врач и аптека', 'Doctor and pharmacy'), emoji: '💊' },
+    { id: 'admin', label: tr('Документы и услуги', 'Documents and services'), emoji: '📄' },
+    { id: 'talk', label: tr('Общение', 'Small talk'), emoji: '💬' },
 ];
 
 export interface PhraseFiller {

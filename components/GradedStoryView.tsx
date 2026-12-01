@@ -15,6 +15,7 @@ import { sounds } from '../lib/sounds';
 import VoiceMeter from './VoiceMeter';
 import { BookIcon, HomeIcon, LoaderIcon, MicIcon, PlusIcon, VolumeIcon } from './Icons';
 
+import { tr } from '../lib/i18n';
 export interface StoryRequest {
     words: Flashcard[];
     series: boolean;
@@ -84,7 +85,7 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
             onSave(full).catch(e => console.error('Saving story failed', e));
         } catch (e) {
             console.error(e);
-            setError(describeAiError(e, 'Не удалось создать историю. Попробуйте ещё раз.'));
+            setError(describeAiError(e, tr('Не удалось создать историю. Попробуйте ещё раз.', 'Couldn\'t create the story. Please try again.')));
         } finally {
             setLoading(false);
         }
@@ -115,7 +116,7 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
                 setLoadingAudio(null);
                 await p;
             } catch {
-                notifyError('Не удалось загрузить озвучку.');
+                notifyError(tr('Не удалось загрузить озвучку.', 'Couldn\'t load the audio.'));
                 break;
             }
             if (single) break;
@@ -132,7 +133,7 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
         setJudging(true);
         judgeSpokenAnswer(story.speak.qPt, story.sentences.map(s => s.pt).join(' '), heard)
             .then(r => { setJudgement({ heard, ...r }); r.ok ? sounds.success() : sounds.almost(); markStoryReadToday(userId); })
-            .catch(e => notifyError(describeAiError(e, 'Не удалось проверить ответ.')))
+            .catch(e => notifyError(describeAiError(e, tr('Не удалось проверить ответ.', 'Couldn\'t check the answer.'))))
             .finally(() => setJudging(false));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [speech.result]);
@@ -152,9 +153,9 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
         try {
             await onAddCard(g, story.sentences[sentenceIdx], story.title);
             setAdded(prev => new Set(prev).add(key));
-            notifySuccess(`«${g.lemma}» добавлено в карточки`);
+            notifySuccess(tr(`«${g.lemma}» добавлено в карточки`, `“${g.lemma}” added to cards`));
         } catch (e) {
-            notifyError(describeAiError(e, 'Не удалось добавить слово.'));
+            notifyError(describeAiError(e, tr('Не удалось добавить слово.', 'Couldn\'t add the word.')));
         } finally {
             setAdding(null);
         }
@@ -165,7 +166,7 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
         return (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
                 <LoaderIcon className="h-8 w-8 animate-spin text-amber-600" />
-                <p className="font-bold text-slate-700 dark:text-slate-200">Пишем историю из ваших слов…</p>
+                <p className="font-bold text-slate-700 dark:text-slate-200">{tr('Пишем историю из ваших слов…', 'Writing a story from your words…')}</p>
                 {request && <p className="max-w-sm text-sm text-slate-500">{request.words.map(w => w.originalTerm).join(', ')}</p>}
             </div>
         );
@@ -173,10 +174,10 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
     if (error || !story) {
         return (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-                <p className="text-rose-600">{error || 'История не найдена.'}</p>
+                <p className="text-rose-600">{error || tr('История не найдена.', 'Story not found.')}</p>
                 <div className="flex gap-2">
-                    <button onClick={onBack} className="rounded-xl bg-slate-100 px-4 py-2 font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200">Назад</button>
-                    {request && <button onClick={() => generate()} className="rounded-xl bg-amber-600 px-4 py-2 font-bold text-white">Ещё раз</button>}
+                    <button onClick={onBack} className="rounded-xl bg-slate-100 px-4 py-2 font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200">{tr('Назад', 'Back')}</button>
+                    {request && <button onClick={() => generate()} className="rounded-xl bg-amber-600 px-4 py-2 font-bold text-white">{tr('Ещё раз', 'Again')}</button>}
                 </div>
             </div>
         );
@@ -196,19 +197,18 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
             <div className="mx-auto max-w-2xl space-y-4">
                 {/* Header */}
                 <div className="flex items-start gap-3">
-                    <button onClick={() => { stopPlaying(); onBack(); }} className="rounded-full p-2 text-amber-800 hover:bg-amber-100 dark:text-amber-500 dark:hover:bg-slate-800" title="Назад">
+                    <button onClick={() => { stopPlaying(); onBack(); }} className="rounded-full p-2 text-amber-800 hover:bg-amber-100 dark:text-amber-500 dark:hover:bg-slate-800" title={tr('Назад', 'Back')}>
                         <HomeIcon className="h-5 w-5" />
                     </button>
                     <div className="min-w-0 flex-1">
-                        {story.series && <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700 dark:text-amber-400">{story.series.name} · серия {story.series.episode}</p>}
+                        {story.series && <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700 dark:text-amber-400">{story.series.name} {tr('· серия', '· episode')} {story.series.episode}</p>}
                         <h2 className="font-serif text-2xl font-bold text-slate-800 dark:text-white">{story.title}</h2>
                         <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${covTone}`} title="Доля слов текста, которые вы уже учили или знаете (служебные слова вроде o, de, em, que считаются известными)">Вы знаете {covPct}% слов</span>
-                            {coverage && coverage.unknown.length > 0 && <span className="text-xs text-slate-500">новых: {coverage.unknown.length}</span>}
+                            <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${covTone}`} title={tr('Доля слов текста, которые вы уже учили или знаете (служебные слова вроде o, de, em, que считаются известными)', 'Share of words in the text you\'ve studied or know (function words like o, de, em, que count as known)')}>{tr('Вы знаете', 'You know')} {covPct}{tr('% слов', '% of the words')}</span>
+                            {coverage && coverage.unknown.length > 0 && <span className="text-xs text-slate-500">{tr('новых:', 'new:')} {coverage.unknown.length}</span>}
                             {request && covPct < 90 && (
                                 <button onClick={() => generate({ avoid: (coverage?.unknown || []).map(g => g.lemma) })} className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-amber-700 shadow-sm hover:bg-amber-50 dark:bg-slate-800 dark:text-amber-400">
-                                    Слишком сложно — проще
-                                </button>
+                                    {tr('Слишком сложно — проще', 'Too hard — make it easier')}</button>
                             )}
                         </div>
                     </div>
@@ -217,9 +217,9 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
                 {/* Controls */}
                 <div className="flex flex-wrap items-center gap-2">
                     {playing !== null || loadingAudio !== null ? (
-                        <button onClick={stopPlaying} className="flex items-center gap-2 rounded-xl bg-rose-500 px-4 py-2 text-sm font-bold text-white">■ Стоп</button>
+                        <button onClick={stopPlaying} className="flex items-center gap-2 rounded-xl bg-rose-500 px-4 py-2 text-sm font-bold text-white">{tr('■ Стоп', '■ Stop')}</button>
                     ) : (
-                        <button onClick={() => playFrom(0)} className="flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-700"><VolumeIcon className="h-4 w-4" /> Слушать</button>
+                        <button onClick={() => playFrom(0)} className="flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-700"><VolumeIcon className="h-4 w-4" /> {tr('Слушать', 'Listen')}</button>
                     )}
                     <div className="flex rounded-lg bg-white p-0.5 shadow-sm dark:bg-slate-800">
                         {[1, 0.8].map(r => (
@@ -227,10 +227,10 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
                         ))}
                     </div>
                     <button onClick={() => setShowAllRu(v => !v)} className="ml-auto rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-600 shadow-sm hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300">
-                        {showAllRu ? 'Скрыть перевод' : 'Показать перевод'}
+                        {showAllRu ? tr('Скрыть перевод', 'Hide translation') : tr('Показать перевод', 'Show translation')}
                     </button>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Нажмите на слово — перевод. На 🔊 у предложения — послушать его и увидеть перевод. <b className="text-emerald-700 dark:text-emerald-400">Зелёные</b> — слова, которые вы учите, <span className="underline decoration-dotted">подчёркнутые</span> — новые.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Нажмите на слово — перевод. На 🔊 у предложения — послушать его и увидеть перевод.', 'Tap a word for its translation. Tap 🔊 next to a sentence to hear it and see the translation.')} <b className="text-emerald-700 dark:text-emerald-400">{tr('Зелёные', 'Green')}</b> {tr('— слова, которые вы учите,', '— words you\'re learning,')} <span className="underline decoration-dotted">{tr('подчёркнутые', 'underlined')}</span> {tr('— новые.', '— new ones.')}</p>
 
                 {/* Text */}
                 <div className="space-y-3 rounded-3xl border border-amber-100 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
@@ -250,7 +250,7 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
                                         </span>
                                     );
                                 })}
-                                <button onClick={() => { setOpenRu(prev => new Set(prev).add(si)); playFrom(si, true); }} className="ml-1 inline-flex align-middle text-slate-400 hover:text-amber-600" title="Послушать предложение и перевод">
+                                <button onClick={() => { setOpenRu(prev => new Set(prev).add(si)); playFrom(si, true); }} className="ml-1 inline-flex align-middle text-slate-400 hover:text-amber-600" title={tr('Послушать предложение и перевод', 'Listen to the sentence and its translation')}>
                                     {loadingAudio === si ? <LoaderIcon className="h-4 w-4 animate-spin" /> : <VolumeIcon className="h-4 w-4" />}
                                 </button>
                             </p>
@@ -262,14 +262,13 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
                                             <span><b className="text-slate-800 dark:text-white">{sel.form}</b>{sel.lemma && sel.lemma.toLowerCase() !== sel.form.toLowerCase() && <span className="text-slate-500"> ← {sel.lemma}</span>} — {sel.ru}</span>
                                             {!sel.name && !sel.lemma.includes('+') && !deckTerms.has(normalizeTerm(sel.lemma)) && (
                                                 added.has(normalizeTerm(sel.lemma))
-                                                    ? <span className="ml-auto text-xs font-bold text-emerald-600">✓ в карточках</span>
+                                                    ? <span className="ml-auto text-xs font-bold text-emerald-600">{tr('✓ в карточках', '✓ in cards')}</span>
                                                     : <button onClick={() => addWord(sel, si)} disabled={adding !== null} className="ml-auto flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white disabled:opacity-50">
-                                                        {adding === normalizeTerm(sel.lemma) ? <LoaderIcon className="h-3 w-3 animate-spin" /> : <PlusIcon className="h-3 w-3" />} В карточки
-                                                    </button>
+                                                        {adding === normalizeTerm(sel.lemma) ? <LoaderIcon className="h-3 w-3 animate-spin" /> : <PlusIcon className="h-3 w-3" />} {tr('В карточки', 'To cards')}</button>
                                             )}
-                                            {deckTerms.has(normalizeTerm(sel.lemma)) && <span className="ml-auto text-xs text-slate-400">уже в карточках</span>}
+                                            {deckTerms.has(normalizeTerm(sel.lemma)) && <span className="ml-auto text-xs text-slate-400">{tr('уже в карточках', 'already in cards')}</span>}
                                         </>
-                                    ) : <span className="text-slate-500">Нет в словарике — посмотрите перевод предложения.</span>}
+                                    ) : <span className="text-slate-500">{tr('Нет в словарике — посмотрите перевод предложения.', 'Not in the glossary — check the sentence translation.')}</span>}
                                 </div>
                             )}
                         </div>
@@ -279,7 +278,7 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
                 {/* Comprehension */}
                 {story.questions.length > 0 && (
                     <div className="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                        <h3 className="flex items-center gap-2 font-bold text-slate-800 dark:text-white"><BookIcon className="h-5 w-5 text-amber-600" /> Проверьте себя</h3>
+                        <h3 className="flex items-center gap-2 font-bold text-slate-800 dark:text-white"><BookIcon className="h-5 w-5 text-amber-600" /> {tr('Проверьте себя', 'Check yourself')}</h3>
                         {story.questions.map((q, qi) => (
                             <div key={qi}>
                                 <p className="font-medium text-slate-800 dark:text-slate-100">{qi + 1}. {q.q}</p>
@@ -301,14 +300,14 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
                         ))}
                         {answered === story.questions.length && (
                             <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700 dark:bg-slate-700/50 dark:text-slate-200">
-                                Понимание: {correct} из {story.questions.length} {correct === story.questions.length ? '🎉' : '— загляните в перевод предложений, где ошиблись'}
+                                {tr('Понимание:', 'Comprehension:')} {correct} {tr('из', 'of')} {story.questions.length} {correct === story.questions.length ? '🎉' : tr('— загляните в перевод предложений, где ошиблись', '— look at the translation of the sentences you got wrong')}
                             </p>
                         )}
 
                         {/* Speaking */}
                         <div className="border-t border-slate-100 pt-3 dark:border-slate-700">
                             <p className="font-medium text-slate-800 dark:text-slate-100">🎤 {story.speak.qPt}</p>
-                            <p className="mb-2 text-xs text-slate-400">{story.speak.qRu} — ответьте вслух одной фразой</p>
+                            <p className="mb-2 text-xs text-slate-400">{story.speak.qRu} {tr('— ответьте вслух одной фразой', '— answer aloud in one sentence')}</p>
                             {!judgement && (
                                 <div className="flex flex-col items-center gap-2">
                                     <button
@@ -319,19 +318,19 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
                                         {speech.isProcessing || judging ? <LoaderIcon className="h-6 w-6 animate-spin" /> : speech.isRecording ? <span className="h-5 w-5 rounded-sm bg-white" /> : <MicIcon className="h-6 w-6" />}
                                     </button>
                                     {(speech.isRecording || speech.isProcessing) && <VoiceMeter level={speech.level} voiceDetected={speech.voiceDetected} processing={speech.isProcessing} autoStop />}
-                                    {judging && <p className="text-sm text-slate-500">Проверяю ответ…</p>}
+                                    {judging && <p className="text-sm text-slate-500">{tr('Проверяю ответ…', 'Checking your answer…')}</p>}
                                     {speech.error && <p className="text-sm text-rose-600">{speech.error}</p>}
                                 </div>
                             )}
                             {judgement && (
                                 <div className={`space-y-1 rounded-xl px-3 py-2 text-sm ${judgement.ok ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-amber-50 dark:bg-amber-900/20'}`}>
-                                    <p className="text-slate-500">Вы сказали: «{judgement.heard}»</p>
+                                    <p className="text-slate-500">{tr('Вы сказали: «', 'You said: “')}{judgement.heard}»</p>
                                     <p className="font-medium text-slate-800 dark:text-slate-100">{judgement.ok ? '✓ ' : ''}{judgement.feedback}</p>
                                     <p className="flex items-center gap-2 font-serif text-slate-800 dark:text-slate-100">
-                                        <span>Лучше так: <b>{judgement.corrected}</b></span>
+                                        <span>{tr('Лучше так:', 'Better:')} <b>{judgement.corrected}</b></span>
                                         <button onClick={() => playAndWait(judgement.corrected).catch(() => undefined)} className="text-slate-400 hover:text-amber-600"><VolumeIcon className="h-4 w-4" /></button>
                                     </p>
-                                    <button onClick={() => { setJudgement(null); speech.reset(); }} className="text-xs font-bold text-violet-700 hover:underline dark:text-violet-300">Ответить ещё раз</button>
+                                    <button onClick={() => { setJudgement(null); speech.reset(); }} className="text-xs font-bold text-violet-700 hover:underline dark:text-violet-300">{tr('Ответить ещё раз', 'Answer again')}</button>
                                 </div>
                             )}
                         </div>
@@ -339,8 +338,8 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
                 )}
 
                 <div className="grid gap-2 pb-6 sm:grid-cols-2">
-                    <button onClick={() => { stopPlaying(); onBack(); }} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200">К историям</button>
-                    <button onClick={() => { stopPlaying(); onNext(); }} className="rounded-2xl bg-amber-600 py-3 font-bold text-white hover:bg-amber-700">{story.series ? 'Следующая серия →' : 'Новая история →'}</button>
+                    <button onClick={() => { stopPlaying(); onBack(); }} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200">{tr('К историям', 'Back to stories')}</button>
+                    <button onClick={() => { stopPlaying(); onNext(); }} className="rounded-2xl bg-amber-600 py-3 font-bold text-white hover:bg-amber-700">{story.series ? tr('Следующая серия →', 'Next episode →') : tr('Новая история →', 'New story →')}</button>
                 </div>
             </div>
         </div>

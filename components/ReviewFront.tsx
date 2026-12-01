@@ -6,6 +6,7 @@ import { BrainIcon, LoaderIcon, MicIcon, VolumeIcon } from './Icons';
 import VoiceMeter from './VoiceMeter';
 import { sounds } from '../lib/sounds';
 
+import { tr } from '../lib/i18n';
 export interface AnswerResult {
     verdict: AnswerVerdict;
     given: string;
@@ -100,7 +101,7 @@ const AnswerBox: React.FC<{
                     onKeyDown={e => { if (e.key === 'Enter') submit(); }}
                     onFocus={keepVisible}
                     enterKeyHint="done"
-                    placeholder="Ваш ответ по-португальски"
+                    placeholder={tr('Ваш ответ по-португальски', 'Your answer in Portuguese')}
                     autoComplete="off"
                     autoCapitalize="off"
                     autoCorrect="off"
@@ -112,7 +113,7 @@ const AnswerBox: React.FC<{
                     <button
                         onClick={toggleVoice}
                         disabled={speech.isProcessing}
-                        title={speech.isRecording ? 'Остановить запись' : 'Ответить голосом'}
+                        title={speech.isRecording ? tr('Остановить запись', 'Stop recording') : tr('Ответить голосом', 'Answer by voice')}
                         className={`flex h-[52px] w-[52px] flex-shrink-0 items-center justify-center rounded-2xl text-white transition-colors ${speech.isRecording ? 'bg-rose-500 animate-pulse' : speech.isProcessing ? 'bg-slate-300 dark:bg-slate-600' : 'bg-violet-600 hover:bg-violet-700'}`}
                     >
                         {speech.isProcessing ? <LoaderIcon className="h-5 w-5 animate-spin" /> : speech.isRecording ? <span className="h-4 w-4 rounded-sm bg-white" /> : <MicIcon className="h-5 w-5" />}
@@ -121,16 +122,14 @@ const AnswerBox: React.FC<{
             </div>
             {(speech.isRecording || speech.isProcessing) && <VoiceMeter level={speech.level} voiceDetected={speech.voiceDetected} processing={speech.isProcessing} autoStop />}
             {allowVoice && !speech.isRecording && !speech.isProcessing && !speech.error && (
-                <p className="text-center text-xs text-slate-400">Можно напечатать или сказать вслух 🎤</p>
+                <p className="text-center text-xs text-slate-400">{tr('Можно напечатать или сказать вслух 🎤', 'You can type or say it aloud 🎤')}</p>
             )}
             {speech.error && <p className="text-center text-sm text-rose-600 dark:text-rose-400">{speech.error}</p>}
             <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => onReveal()} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600">
-                    Не помню
-                </button>
+                    {tr('Не помню', 'Don\'t remember')}</button>
                 <button onClick={submit} disabled={!value.trim()} className="rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700 disabled:opacity-40">
-                    Проверить
-                </button>
+                    {tr('Проверить', 'Check')}</button>
             </div>
         </div>
     );
@@ -142,7 +141,7 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
             <div className="absolute inset-0 flex flex-col bg-white dark:bg-slate-800">
                 <CardImage card={card} compact />
                 <div className="flex flex-1 flex-col items-center justify-start overflow-y-auto p-6 text-center [@media(max-height:620px)]:pt-16 md:justify-center">
-                    <ExerciseLabel>Как это по-португальски?</ExerciseLabel>
+                    <ExerciseLabel>{tr('Как это по-португальски?', 'How do you say it in Portuguese?')}</ExerciseLabel>
                     <h2 className="mb-6 text-3xl font-bold text-slate-800 dark:text-white">{card.translation}</h2>
                     <AnswerBox expected={card.originalTerm} onReveal={onReveal} allowVoice />
                 </div>
@@ -155,7 +154,7 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
             <div className="absolute inset-0 flex flex-col overflow-y-auto bg-white px-6 pb-6 pt-16 dark:bg-slate-800">
                 {/* Phones: content right under the top bar, so the input stays above the keyboard */}
                 <div className="flex flex-1 flex-col items-center justify-start pt-2 text-center md:justify-center md:pt-0">
-                    <ExerciseLabel>Вставьте пропущенное слово</ExerciseLabel>
+                    <ExerciseLabel>{tr('Вставьте пропущенное слово', 'Fill in the missing word')}</ExerciseLabel>
                     <p className="mb-3 font-serif text-2xl leading-relaxed text-slate-800 dark:text-slate-100">
                         {exercise.before}
                         <span className="mx-1 inline-block min-w-[4.5rem] border-b-2 border-emerald-500 align-baseline text-emerald-600">&nbsp;</span>
@@ -163,7 +162,7 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
                     </p>
                     <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">{exercise.translation}</p>
                     <p className="mb-6 rounded-xl bg-amber-50 px-3 py-1.5 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-                        Подсказка: {card.translation}{exercise.lemmaHint ? <> · <span className="font-semibold">{exercise.lemmaHint}</span> (нужна форма)</> : null}
+                        {tr('Подсказка:', 'Hint:')} {card.translation}{exercise.lemmaHint ? <> · <span className="font-semibold">{exercise.lemmaHint}</span> {tr('(нужна форма)', '(the right form is needed)')}</> : null}
                     </p>
                     <AnswerBox expected={exercise.answer} onReveal={onReveal} allowVoice />
                 </div>
@@ -176,19 +175,19 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
         <div className="absolute inset-0 flex cursor-pointer flex-col bg-white dark:bg-slate-800" onClick={() => onReveal()}>
             <CardImage card={card} />
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-                <ExerciseLabel>Вспомните перевод</ExerciseLabel>
+                <ExerciseLabel>{tr('Вспомните перевод', 'Recall the translation')}</ExerciseLabel>
                 <div className="mb-2 flex items-center gap-3">
                     <h2 className="text-4xl font-bold text-slate-800 dark:text-white">{card.originalTerm}</h2>
                     <button
                         onClick={e => { e.stopPropagation(); onPlayWord(e); }}
                         disabled={isPlaying}
                         className="rounded-full border border-slate-200 p-2 text-slate-500 hover:border-emerald-200 hover:text-emerald-600 dark:border-slate-600 dark:text-slate-300"
-                        title="Послушать"
+                        title={tr('Послушать', 'Listen')}
                     >
                         {isPlaying ? <LoaderIcon className="h-5 w-5 animate-spin" /> : <VolumeIcon className="h-5 w-5" />}
                     </button>
                 </div>
-                <p className="mt-6 text-xs uppercase tracking-widest text-slate-400 dark:text-slate-500">Нажмите, чтобы проверить</p>
+                <p className="mt-6 text-xs uppercase tracking-widest text-slate-400 dark:text-slate-500">{tr('Нажмите, чтобы проверить', 'Tap to check')}</p>
             </div>
         </div>
     );

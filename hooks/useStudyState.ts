@@ -3,6 +3,7 @@ import { Flashcard, ViewState } from '../types';
 import { notifyInfo } from '../lib/notifications';
 import { normalizeFrequency } from '../domain/frequency';
 
+import { tr } from '../lib/i18n';
 export const useStudyState = (cards: Flashcard[], setView: (v: ViewState) => void) => {
     const [studyQueue, setStudyQueue] = useState<Flashcard[]>([]);
     const [showStudyConfig, setShowStudyConfig] = useState(false);
@@ -27,7 +28,7 @@ export const useStudyState = (cards: Flashcard[], setView: (v: ViewState) => voi
         }
 
         if (queue.length === 0) {
-            notifyInfo('Нет карточек для изучения.');
+            notifyInfo(tr('Нет карточек для изучения.', 'No cards to study.'));
             return;
         }
 

@@ -5,6 +5,7 @@ import { VolumeIcon, LoaderIcon, BookIcon, PlusIcon, HomeIcon, BookmarkIcon } fr
 import { generateStoryFromWords, generateAudio, playAudio } from '../services/geminiService';
 import { notifyError, notifySuccess } from '../lib/notifications';
 
+import { tr } from '../lib/i18n';
 interface Props {
     cards?: Flashcard[]; // For generating new
     initialStory?: SavedStory; // For viewing saved
@@ -44,7 +45,7 @@ const StoryView: React.FC<Props> = ({ cards, initialStory, onBack, onNext, onSav
                 setStory(result);
             } catch (e) {
                 console.error(e);
-                notifyError(describeAiError(e, 'Не удалось создать историю. Попробуйте ещё раз.'), 8000);
+                notifyError(describeAiError(e, tr('Не удалось создать историю. Попробуйте ещё раз.', 'Couldn\'t create the story. Please try again.')), 8000);
             } finally {
                 setLoading(false);
             }
@@ -84,10 +85,10 @@ const StoryView: React.FC<Props> = ({ cards, initialStory, onBack, onNext, onSav
             }
             await onSave(story, audioToSave!);
             setIsSaved(true);
-            notifySuccess('История сохранена');
+            notifySuccess(tr('История сохранена', 'Story saved'));
         } catch (e) {
             console.error(e);
-            notifyError('Ошибка при сохранении истории');
+            notifyError(tr('Ошибка при сохранении истории', 'Couldn\'t save the story'));
         } finally {
             setIsSaving(false);
         }
@@ -120,8 +121,7 @@ const StoryView: React.FC<Props> = ({ cards, initialStory, onBack, onNext, onSav
                     </button>
                     <h2 className="font-serif font-bold text-amber-900 dark:text-amber-400 flex items-center gap-2">
                         <BookIcon className="w-5 h-5" />
-                        История
-                    </h2>
+                        {tr('История', 'Story')}</h2>
                     {!initialStory && onSave && (
                         <button 
                             onClick={handleSave} 
@@ -136,7 +136,7 @@ const StoryView: React.FC<Props> = ({ cards, initialStory, onBack, onNext, onSav
 
                 <div className="flex-1 p-8 overflow-y-auto flex flex-col">
                     <div className="mb-8">
-                        <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-3 tracking-wider text-center">Слова в истории</p>
+                        <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-3 tracking-wider text-center">{tr('Слова в истории', 'Words in the story')}</p>
                         <div className="flex flex-wrap justify-center gap-2">
                             {(initialStory ? initialStory.wordsUsed : (cards || []).map(c => c.originalTerm)).map((word, i) => (
                                 <span key={i} className="px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 shadow-sm">
@@ -149,7 +149,7 @@ const StoryView: React.FC<Props> = ({ cards, initialStory, onBack, onNext, onSav
                     {loading ? (
                         <div className="flex-1 flex flex-col items-center justify-center text-amber-600/50 dark:text-amber-400/50 gap-3">
                             <LoaderIcon className="w-10 h-10 animate-spin" />
-                            <p className="text-sm font-medium animate-pulse">Сочиняем историю...</p>
+                            <p className="text-sm font-medium animate-pulse">{tr('Сочиняем историю...', 'Writing the story...')}</p>
                         </div>
                     ) : story ? (
                         <div className="flex-1 flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -171,7 +171,7 @@ const StoryView: React.FC<Props> = ({ cards, initialStory, onBack, onNext, onSav
                             </div>
                         </div>
                     ) : (
-                        <div className="text-center text-slate-400">Ошибка загрузки</div>
+                        <div className="text-center text-slate-400">{tr('Ошибка загрузки', 'Loading error')}</div>
                     )}
                 </div>
 
@@ -181,8 +181,7 @@ const StoryView: React.FC<Props> = ({ cards, initialStory, onBack, onNext, onSav
                             onClick={onBack}
                             className="w-full py-4 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 transition-all"
                         >
-                            Назад к списку
-                        </button>
+                            {tr('Назад к списку', 'Back to the list')}</button>
                     ) : (
                         <button 
                             onClick={onNext}
@@ -190,8 +189,7 @@ const StoryView: React.FC<Props> = ({ cards, initialStory, onBack, onNext, onSav
                             className="w-full py-4 bg-slate-900 dark:bg-emerald-600 text-white font-bold rounded-xl shadow-lg hover:bg-slate-800 dark:hover:bg-emerald-700 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
                         >
                             <PlusIcon className="w-5 h-5" />
-                            Следующая история
-                        </button>
+                            {tr('Следующая история', 'Next story')}</button>
                     )}
                 </div>
             </div>

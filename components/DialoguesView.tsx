@@ -10,6 +10,7 @@ import { sounds } from '../lib/sounds';
 import VoiceMeter from './VoiceMeter';
 import { CheckCircleIcon, LoaderIcon, MicIcon, VolumeIcon, XIcon } from './Icons';
 
+import { tr } from '../lib/i18n';
 interface Props {
     level: CefrLevel;
     /** Saves a corrected phrase as a flashcard */
@@ -21,7 +22,7 @@ const Say: React.FC<{ text: string }> = ({ text }) => {
     return (
         <button
             onClick={async () => { if (busy) return; setBusy(true); try { await playAndWait(text); } catch { /* audio unavailable */ } finally { setBusy(false); } }}
-            className="inline-flex flex-shrink-0 rounded-full p-1 text-slate-400 hover:text-violet-600" title="Послушать"
+            className="inline-flex flex-shrink-0 rounded-full p-1 text-slate-400 hover:text-violet-600" title={tr('Послушать', 'Listen')}
         >
             {busy ? <LoaderIcon className="h-4 w-4 animate-spin" /> : <VolumeIcon className="h-4 w-4" />}
         </button>
@@ -84,7 +85,7 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
             if (r.finished || r.goalsDone.length === scenario.goals.length) setFinished(true);
             if (autoVoice) playAndWait(r.reply).catch(() => undefined);
         } catch (e) {
-            notifyError(describeAiError(e, 'Собеседник не ответил. Попробуйте ещё раз.'));
+            notifyError(describeAiError(e, tr('Собеседник не ответил. Попробуйте ещё раз.', 'No reply from your partner. Please try again.')));
             setTurns(prev => prev.slice(0, -1));
             setText(mine.pt);
         } finally {
@@ -110,10 +111,9 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
             <div className="flex-1 overflow-y-auto p-4 md:p-8">
                 <div className="mx-auto max-w-2xl space-y-5">
                     <header>
-                        <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">Диалоги</h2>
+                        <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">{tr('Диалоги', 'Dialogues')}</h2>
                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                            Разговор в бытовой ситуации: ИИ играет продавца, фармацевта, соседку… Отвечайте голосом или текстом — каждая ваша фраза получит мягкую поправку. В каждой сцене есть цели.
-                        </p>
+                            {tr('Разговор в бытовой ситуации: ИИ играет продавца, фармацевта, соседку… Отвечайте голосом или текстом — каждая ваша фраза получит мягкую поправку. В каждой сцене есть цели.', 'A conversation in an everyday situation: the AI plays a shop assistant, a pharmacist, a neighbour… Answer by voice or text — each line you say gets a gentle correction. Every scene has goals.')}</p>
                     </header>
                     <div className="grid gap-2 sm:grid-cols-2">
                         {SCENARIOS.map(s => (
@@ -124,7 +124,7 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                             </button>
                         ))}
                     </div>
-                    <p className="text-xs text-slate-400">Уровень речи собеседника: {level} (меняется в ⚙️ «Занятия на сегодня»).</p>
+                    <p className="text-xs text-slate-400">{tr('Уровень речи собеседника:', 'Your partner\'s speaking level:')} {level} {tr('(меняется в ⚙️ «Занятия на сегодня»).', '(change it in ⚙️ “Today\'s session”).')}</p>
                 </div>
             </div>
         );
@@ -137,7 +137,7 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
             {/* Header with goals */}
             <div className="border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
                 <div className="mx-auto flex max-w-2xl items-start gap-3">
-                    <button onClick={() => { stopAudio(); setScenario(null); }} className="rounded-full p-1 text-slate-400 hover:text-slate-600" title="К сценам"><XIcon className="h-5 w-5" /></button>
+                    <button onClick={() => { stopAudio(); setScenario(null); }} className="rounded-full p-1 text-slate-400 hover:text-slate-600" title={tr('К сценам', 'Back to scenes')}><XIcon className="h-5 w-5" /></button>
                     <div className="min-w-0 flex-1">
                         <p className="font-bold text-slate-800 dark:text-white">{scenario.emoji} {scenario.title}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{scenario.setting}</p>
@@ -149,8 +149,8 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                             ))}
                         </ul>
                     </div>
-                    <button onClick={() => setAutoVoice(v => !v)} className={`rounded-lg px-2 py-1 text-xs font-bold ${autoVoice ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300' : 'bg-slate-100 text-slate-400 dark:bg-slate-700'}`} title="Озвучивать ответы собеседника">
-                        🔊 {autoVoice ? 'вкл' : 'выкл'}
+                    <button onClick={() => setAutoVoice(v => !v)} className={`rounded-lg px-2 py-1 text-xs font-bold ${autoVoice ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300' : 'bg-slate-100 text-slate-400 dark:bg-slate-700'}`} title={tr('Озвучивать ответы собеседника', 'Read your partner\'s replies aloud')}>
+                        🔊 {autoVoice ? tr('вкл', 'on') : tr('выкл', 'off')}
                     </button>
                 </div>
             </div>
@@ -165,7 +165,7 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                                 {showRu.has(i) && <p className="text-sm text-slate-500 dark:text-slate-400">{t.ru}</p>}
                             </div>
                             {!showRu.has(i) && t.ru && (
-                                <button onClick={() => setShowRu(prev => new Set(prev).add(i))} className="mt-0.5 px-2 text-xs font-bold text-slate-400 hover:text-slate-600">перевод</button>
+                                <button onClick={() => setShowRu(prev => new Set(prev).add(i))} className="mt-0.5 px-2 text-xs font-bold text-slate-400 hover:text-slate-600">{tr('перевод', 'translation')}</button>
                             )}
                         </div>
                     ) : (
@@ -174,43 +174,43 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                                 <p className="font-serif text-lg">{t.pt}</p>
                             </div>
                             {t.check && (t.check.ok ? (
-                                <p className="mt-0.5 px-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">✓ хорошо</p>
+                                <p className="mt-0.5 px-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">{tr('✓ хорошо', '✓ good')}</p>
                             ) : (
                                 <div className="mt-1 rounded-xl bg-amber-50 px-3 py-1.5 text-sm dark:bg-amber-900/20">
-                                    <p className="flex items-center gap-1 font-serif text-slate-800 dark:text-slate-100">Лучше: <b>{t.check.corrected}</b> <Say text={t.check.corrected} /></p>
+                                    <p className="flex items-center gap-1 font-serif text-slate-800 dark:text-slate-100">{tr('Лучше:', 'Better:')} <b>{t.check.corrected}</b> <Say text={t.check.corrected} /></p>
                                     {t.check.note && <p className="text-xs text-amber-800 dark:text-amber-300">{t.check.note}</p>}
                                 </div>
                             ))}
                         </div>
                     ))}
                     {thinking && (
-                        <div className="flex items-center gap-2 text-sm text-slate-400"><LoaderIcon className="h-4 w-4 animate-spin" /> собеседник отвечает…</div>
+                        <div className="flex items-center gap-2 text-sm text-slate-400"><LoaderIcon className="h-4 w-4 animate-spin" /> {tr('собеседник отвечает…', 'your partner is replying…')}</div>
                     )}
 
                     {finished && (
                         <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-900/20">
-                            <p className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-200"><CheckCircleIcon className="h-5 w-5" /> Сцена пройдена: {goalsDone.length} из {scenario.goals.length} целей</p>
+                            <p className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-200"><CheckCircleIcon className="h-5 w-5" /> {tr('Сцена пройдена:', 'Scene complete:')} {goalsDone.length} {tr('из', 'of')} {scenario.goals.length} {tr('целей', 'goals')}</p>
                             {corrections.length > 0 ? (
                                 <div>
-                                    <p className="mb-1 text-sm text-slate-600 dark:text-slate-300">Фразы, которые стоит запомнить:</p>
+                                    <p className="mb-1 text-sm text-slate-600 dark:text-slate-300">{tr('Фразы, которые стоит запомнить:', 'Phrases worth remembering:')}</p>
                                     <ul className="space-y-1">
                                         {corrections.map(({ t, i }) => (
                                             <li key={i} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm dark:bg-slate-800">
                                                 <span className="flex-1 font-serif text-slate-800 dark:text-slate-100">{t.check!.corrected}</span>
-                                                {added.has(i) ? <span className="text-xs font-bold text-emerald-600">✓ в карточках</span> : (
+                                                {added.has(i) ? <span className="text-xs font-bold text-emerald-600">{tr('✓ в карточках', '✓ in cards')}</span> : (
                                                     <button onClick={async () => {
                                                         try { await onAddPhrase(t.check!.corrected, t.check!.correctedRu || ''); setAdded(prev => new Set(prev).add(i)); }
-                                                        catch (e) { notifyError(describeAiError(e, 'Не удалось добавить фразу.')); }
-                                                    }} className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white">+ в карточки</button>
+                                                        catch (e) { notifyError(describeAiError(e, tr('Не удалось добавить фразу.', 'Couldn\'t add the phrase.'))); }
+                                                    }} className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white">{tr('+ в карточки', '+ to cards')}</button>
                                                 )}
                                             </li>
                                         ))}
                                     </ul>
                                 </div>
-                            ) : <p className="text-sm text-slate-600 dark:text-slate-300">Ни одной ошибки — отлично! 🎉</p>}
+                            ) : <p className="text-sm text-slate-600 dark:text-slate-300">{tr('Ни одной ошибки — отлично! 🎉', 'Not a single mistake — great! 🎉')}</p>}
                             <div className="flex gap-2">
-                                <button onClick={() => start(scenario)} className="flex-1 rounded-xl bg-white py-2 text-sm font-bold text-slate-700 shadow-sm dark:bg-slate-800 dark:text-slate-200">Ещё раз</button>
-                                <button onClick={() => setScenario(null)} className="flex-1 rounded-xl bg-violet-600 py-2 text-sm font-bold text-white">Другая сцена</button>
+                                <button onClick={() => start(scenario)} className="flex-1 rounded-xl bg-white py-2 text-sm font-bold text-slate-700 shadow-sm dark:bg-slate-800 dark:text-slate-200">{tr('Ещё раз', 'Again')}</button>
+                                <button onClick={() => setScenario(null)} className="flex-1 rounded-xl bg-violet-600 py-2 text-sm font-bold text-white">{tr('Другая сцена', 'Another scene')}</button>
                             </div>
                         </div>
                     )}
@@ -227,7 +227,7 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                                 💡 <span className="font-serif">{hint.pt}</span> <Say text={hint.pt} /> <span className="text-xs text-violet-500">— {hint.ru}</span>
                             </p>
                         ) : (
-                            <button onClick={() => setShowHint(true)} className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-300">💡 Подсказка: что можно сказать</button>
+                            <button onClick={() => setShowHint(true)} className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-300">{tr('💡 Подсказка: что можно сказать', '💡 Hint: what you could say')}</button>
                         ))}
                         {(speech.isRecording || speech.isProcessing) && <VoiceMeter level={speech.level} voiceDetected={speech.voiceDetected} processing={speech.isProcessing} autoStop />}
                         {speech.error && <p className="text-sm text-rose-600">{speech.error}</p>}
@@ -236,7 +236,7 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                                 value={text}
                                 onChange={e => setText(e.target.value)}
                                 onKeyDown={e => { if (e.key === 'Enter') send(text); }}
-                                placeholder="Ответьте по-португальски…"
+                                placeholder={tr('Ответьте по-португальски…', 'Reply in Portuguese…')}
                                 lang="pt-PT" autoComplete="off" autoCorrect="off" spellCheck={false}
                                 disabled={thinking}
                                 className="min-w-0 flex-1 rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-violet-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white"
@@ -244,7 +244,7 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                             {text.trim() ? (
                                 <button onClick={() => send(text)} disabled={thinking} className="rounded-2xl bg-violet-600 px-4 font-bold text-white disabled:opacity-50">→</button>
                             ) : (
-                                <button onClick={toggleMic} disabled={thinking || speech.isProcessing} title={speech.isRecording ? 'Остановить запись' : 'Ответить голосом'}
+                                <button onClick={toggleMic} disabled={thinking || speech.isProcessing} title={speech.isRecording ? tr('Остановить запись', 'Stop recording') : tr('Ответить голосом', 'Answer by voice')}
                                     className={`flex h-[52px] w-[52px] items-center justify-center rounded-2xl text-white ${speech.isRecording ? 'animate-pulse bg-rose-500' : 'bg-violet-600 hover:bg-violet-700'} disabled:opacity-50`}>
                                     {speech.isProcessing ? <LoaderIcon className="h-5 w-5 animate-spin" /> : speech.isRecording ? <span className="h-4 w-4 rounded-sm bg-white" /> : <MicIcon className="h-5 w-5" />}
                                 </button>

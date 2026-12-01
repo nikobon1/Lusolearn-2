@@ -6,15 +6,16 @@ import { UserProfile, Flashcard, Folder, SavedStory, QuestType, Quest, Difficult
 import { notifySuccess } from '../lib/notifications';
 import type { GradedStory } from '../domain/gradedStory';
 
+import { tr } from '../lib/i18n';
 const INITIAL_USER: UserProfile = {
     xp: 0, level: 1, streak: 0, lastStudyDate: '', cardsLearned: 0, learningHistory: {}, quests: []
 };
 
 const generateDailyQuests = (): Quest[] => {
     return [
-        { id: 'q1', type: 'review_cards', description: 'Повторить 10 слов', target: 10, progress: 0, completed: false, xpReward: 50 },
-        { id: 'q2', type: 'add_cards', description: 'Добавить 5 новых слов', target: 5, progress: 0, completed: false, xpReward: 50 },
-        { id: 'q3', type: 'create_story', description: 'Создать одну историю', target: 1, progress: 0, completed: false, xpReward: 100 },
+        { id: 'q1', type: 'review_cards', description: tr('Повторить 10 слов', 'Review 10 words'), target: 10, progress: 0, completed: false, xpReward: 50 },
+        { id: 'q2', type: 'add_cards', description: tr('Добавить 5 новых слов', 'Add 5 new words'), target: 5, progress: 0, completed: false, xpReward: 50 },
+        { id: 'q3', type: 'create_story', description: tr('Создать одну историю', 'Create one story'), target: 1, progress: 0, completed: false, xpReward: 100 },
     ];
 };
 
@@ -107,7 +108,7 @@ export const useAppData = (session: Session | null, offlineMode: boolean) => {
         if (!hasUpdates) return sourceUser;
 
         if (leveledUp) {
-            notifySuccess(`Уровень повышен! Теперь ваш уровень: ${nextUser.level}`);
+            notifySuccess(tr(`Уровень повышен! Теперь ваш уровень: ${nextUser.level}`, `Level up! Your level is now ${nextUser.level}`));
         }
 
         setUser(nextUser);

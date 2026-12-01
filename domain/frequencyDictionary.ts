@@ -23,36 +23,36 @@ export interface FrequencyEntry {
 export type Topic = 'social' | 'home' | 'food' | 'shop' | 'health' | 'transport' | 'admin' | 'time';
 
 export const TOPIC_LABELS: Record<Topic, string> = {
-    social: 'Вежливость',
-    home: 'Дом',
-    food: 'Еда и кафе',
-    shop: 'Магазин и деньги',
-    health: 'Здоровье',
-    transport: 'Транспорт и город',
-    admin: 'Документы и работа',
-    time: 'Время и погода',
+    social: tr('Вежливость', 'Politeness'),
+    home: tr('Дом', 'Home'),
+    food: tr('Еда и кафе', 'Food and café'),
+    shop: tr('Магазин и деньги', 'Shop and money'),
+    health: tr('Здоровье', 'Health'),
+    transport: tr('Транспорт и город', 'Transport and city'),
+    admin: tr('Документы и работа', 'Documents and work'),
+    time: tr('Время и погода', 'Time and weather'),
 };
 
 export const TOPICS = Object.keys(TOPIC_LABELS) as Topic[];
 
 export const POS_LABELS: Record<PartOfSpeech, string> = {
-    verb: 'глагол',
-    noun: 'сущ.',
-    adj: 'прил.',
-    adv: 'нареч.',
-    pron: 'местоим.',
-    prep: 'предлог',
-    conj: 'союз',
-    det: 'артикль',
-    num: 'числ.',
-    interj: 'междом.',
-    phrase: 'фраза',
+    verb: tr('глагол', 'verb'),
+    noun: tr('сущ.', 'noun'),
+    adj: tr('прил.', 'adj.'),
+    adv: tr('нареч.', 'adv.'),
+    pron: tr('местоим.', 'pron.'),
+    prep: tr('предлог', 'prep.'),
+    conj: tr('союз', 'conj.'),
+    det: tr('артикль', 'article'),
+    num: tr('числ.', 'num.'),
+    interj: tr('междом.', 'interj.'),
+    phrase: tr('фраза', 'phrase'),
 };
 
 export const FUNCTION_POS: PartOfSpeech[] = ['pron', 'prep', 'conj', 'det'];
 
 export const FREQUENCY_TAG = 'частотный';
-export const FREQUENCY_FOLDER_NAME = 'Частотный словарь';
+export const FREQUENCY_FOLDER_NAME = tr('Частотный словарь', 'Frequency dictionary');
 
 let cache: Promise<FrequencyEntry[]> | null = null;
 
@@ -72,6 +72,7 @@ export const loadFrequencyDictionary = (): Promise<FrequencyEntry[]> => {
 export { normalizeTerm } from '../shared/wordKeys';
 import { normalizeTerm } from '../shared/wordKeys';
 
+import { tr } from '../lib/i18n';
 export const entryKey = (entry: FrequencyEntry) => normalizeTerm(entry.w);
 
 export const rankToFrequency = (rank: number): NormalizedFrequency => {
@@ -139,7 +140,7 @@ export const getCoverageLevels = (
         const learned = slice.filter(e => getEntryStatus(entryKey(e), cardKeys, knownKeys) !== 'new').length;
         return {
             limit,
-            label: i === limits.length - 1 ? 'Весь словарь' : `Топ-${limit}`,
+            label: i === limits.length - 1 ? tr('Весь словарь', 'Whole dictionary') : tr(`Топ-${limit}`, `Top ${limit}`),
             learned,
             total: slice.length,
         };

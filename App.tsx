@@ -33,6 +33,8 @@ import { getCurrentSession, signOutUser, subscribeAuthState } from './services/r
 import { createFolderRecord } from './services/repositories/foldersRepository';
 import { FREQUENCY_FOLDER_NAME } from './domain/frequencyDictionary';
 
+import { tr } from './lib/i18n';
+import { useUiLanguage } from './hooks/useUiLanguage';
 const StudyContainer = lazy(() => import('./components/StudyContainer'));
 const Creator = lazy(() => import('./components/Creator'));
 const StoryView = lazy(() => import('./components/StoryView'));
@@ -99,6 +101,7 @@ export default function App() {
     const practiceLog = usePracticeLog(session?.user.id);
     const reviewHistory = useReviewHistory(session?.user.id);
     const trackedTime = useStudyTime(session?.user.id, view);
+    useUiLanguage(session?.user.id);
     const studySeconds = useMemo(() => combineStudyTime(
         trackedTime,
         estimateFromAnswers([...reviewHistory.records.map(r => r.at), ...practiceLog.entries.filter(e => e.verdict !== 'override').map(e => e.at)]),
@@ -191,12 +194,12 @@ export default function App() {
         if (queue.length > 0) return openStudy(queue);
         const extra = plan.getExtraQueue();
         if (extra.length > 0) {
-            notifyInfo('План на сегодня выполнен. Берём дополнительную порцию повторений.');
+            notifyInfo(tr('План на сегодня выполнен. Берём дополнительную порцию повторений.', 'Today\'s plan is done. Here\'s an extra batch of reviews.'));
             return openStudy(extra);
         }
         notifyInfo(plan.summary.newAvailable === 0
-            ? 'Сейчас нечего повторять. Добавьте новые слова в «С нуля» или «Создать».'
-            : 'На сегодня всё! Новые слова появятся завтра (или увеличьте лимит на главной).');
+            ? tr('Сейчас нечего повторять. Добавьте новые слова в «С нуля» или «Создать».', 'Nothing to review right now. Add new words in “From zero” or “Create”.')
+            : tr('На сегодня всё! Новые слова появятся завтра (или увеличьте лимит на главной).', 'That\'s all for today! New words will show up tomorrow (or raise the limit on the home screen).'));
     };
 
     const handleStartStudy = (mode: 'srs' | 'frequency', filters: Set<string>) => {
@@ -237,7 +240,7 @@ export default function App() {
             words = [...pool].sort(() => Math.random() - 0.5).slice(0, config.count);
         }
         if (words.length < 2) {
-            notifyInfo('Мало подходящих слов для истории — выберите другой источник или добавьте слова.');
+            notifyInfo(tr('Мало подходящих слов для истории — выберите другой источник или добавьте слова.', 'Not enough suitable words for a story — pick another source or add more words.'));
             return;
         }
         setStoryRequest({ words, series: config.series, key: Date.now() });
@@ -247,12 +250,12 @@ export default function App() {
     };
     const quickStory = () => startGradedStory({ count: 5, source: 'consolidate', series: true });
     const addStoryCard = async (gloss: GlossEntry, sentence: { pt: string; ru: string }, title: string) => {
-        const folderId = await ensureFolder('Из историй');
+        const folderId = await ensureFolder(tr('Из историй', 'From stories'));
         const card = await buildFlashcard(gloss.lemma, gloss.ru, {
             folderIds: [folderId],
             tags: ['история'],
             allowFallback: true,
-            extraExample: { level: plan.settings.level, sentence: sentence.pt, translation: sentence.ru, source: { title: `История «${title}»` } },
+            extraExample: { level: plan.settings.level, sentence: sentence.pt, translation: sentence.ru, source: { title: tr(`История «${title}»`, `Story “${title}”`) } },
         });
         await addCards([card]);
     };
@@ -337,11 +340,11 @@ export default function App() {
         if (session && session.user.email !== 'offline@demo.com') {
             const results = await Promise.all(updated.map(c => updateFlashcardTags(c.id, c.tags || [])));
             if (results.some(r => r.error)) {
-                notifyError('Не все изменения сохранились. Попробуйте ещё раз.');
+                notifyError(tr('Не все изменения сохранились. Попробуйте ещё раз.', 'Not all changes were saved. Please try again.'));
                 return;
             }
         }
-        notifySuccess(paused ? `На паузе: ${updated.length}. Эти слова не будут попадаться в повторениях.` : `Возвращено в повторения: ${updated.length}`);
+        notifySuccess(paused ? tr(`На паузе: ${updated.length}. Эти слова не будут попадаться в повторениях.`, `Paused: ${updated.length}. These words won't come up in reviews.`) : tr(`Возвращено в повторения: ${updated.length}`, `Back in reviews: ${updated.length}`));
     };
 
     const dueCount = planRemaining(plan.summary);
@@ -469,7 +472,7 @@ export default function App() {
                     <DialoguesView
                         level={plan.settings.level}
                         onAddPhrase={async (pt, ru) => {
-                            const folderId = await ensureFolder('Из диалогов');
+                            const folderId = await ensureFolder(tr('Из диалогов', 'From dialogues'));
                             const card = await buildFlashcard(pt, ru, { folderIds: [folderId], tags: ['диалог'], allowFallback: true });
                             await addCards([card]);
                         }}
@@ -481,10 +484,10 @@ export default function App() {
                 <div className="flex-1 overflow-y-auto p-4 md:p-8">
                     <div className="max-w-4xl mx-auto">
                         <div className="flex justify-between items-center mb-8">
-                            <h2 className="text-3xl font-bold text-slate-800 dark:text-white serif">Истории</h2>
+                            <h2 className="text-3xl font-bold text-slate-800 dark:text-white serif">{tr('Истории', 'Stories')}</h2>
                             <div className="flex gap-2">
-                                <button onClick={() => setView(ViewState.Dashboard)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 font-bold">Назад</button>
-                                <button onClick={() => setShowStoryConfig(true)} className="px-6 py-3 bg-amber-600 text-white rounded-xl font-bold shadow-lg">Новая</button>
+                                <button onClick={() => setView(ViewState.Dashboard)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 font-bold">{tr('Назад', 'Back')}</button>
+                                <button onClick={() => setShowStoryConfig(true)} className="px-6 py-3 bg-amber-600 text-white rounded-xl font-bold shadow-lg">{tr('Новая', 'New')}</button>
                             </div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -492,14 +495,14 @@ export default function App() {
                                 <div key={story.id} className="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-all">
                                     {story.data && (
                                         <div className="mb-2">
-                                            {story.data.series && <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700 dark:text-amber-400">{story.data.series.name} · серия {story.data.series.episode}</p>}
+                                            {story.data.series && <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700 dark:text-amber-400">{story.data.series.name} {tr('· серия', '· episode')} {story.data.series.episode}</p>}
                                             <h3 className="font-serif text-xl font-bold text-slate-800 dark:text-white">{story.data.title}</h3>
                                         </div>
                                     )}
                                     <p className="font-serif text-lg text-slate-800 dark:text-slate-200 line-clamp-3 mb-4">{story.contentPt}</p>
                                     <div className="flex justify-between items-center pt-4 border-t border-slate-50 dark:border-slate-700">
                                         <span className="text-xs text-slate-400">{new Date(story.createdAt).toLocaleDateString()}</span>
-                                        <button onClick={() => { setViewingStory(story); setView(ViewState.Story); }} className="px-4 py-2 bg-slate-900 dark:bg-emerald-600 text-white text-xs font-bold rounded-lg">Открыть</button>
+                                        <button onClick={() => { setViewingStory(story); setView(ViewState.Story); }} className="px-4 py-2 bg-slate-900 dark:bg-emerald-600 text-white text-xs font-bold rounded-lg">{tr('Открыть', 'Open')}</button>
                                     </div>
                                 </div>
                             ))}

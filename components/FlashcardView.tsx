@@ -13,6 +13,7 @@ import { Exercise } from '../domain/reviewExercise';
 import ReviewFront, { AnswerResult } from './ReviewFront';
 import { describeAiError } from '../services/client';
 
+import { tr } from '../lib/i18n';
 const DEFINITION_CACHE_KEY = 'luso_definition_ru';
 const readDefinitionCache = (): Record<string, string> => {
     try { return JSON.parse(localStorage.getItem(DEFINITION_CACHE_KEY) || '{}'); } catch { return {}; }
@@ -28,10 +29,10 @@ const writeDefinitionCache = (source: string, ru: string) => {
 type Rating = 'again' | 'hard' | 'good' | 'easy';
 
 const RATING_BUTTONS: { rating: Rating; label: string; base: string; ring: string }[] = [
-    { rating: 'again', label: 'Не вспомнил', base: 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/40 border-rose-100 dark:border-rose-800/50', ring: 'ring-rose-400' },
-    { rating: 'hard', label: 'С трудом', base: 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 border-amber-100 dark:border-amber-800/50', ring: 'ring-amber-400' },
-    { rating: 'good', label: 'Вспомнил', base: 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 border-slate-200 dark:border-slate-600', ring: 'ring-slate-400' },
-    { rating: 'easy', label: 'Легко', base: 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 border-emerald-100 dark:border-emerald-800/50', ring: 'ring-emerald-400' },
+    { rating: 'again', label: tr('Не вспомнил', 'Forgot'), base: 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/40 border-rose-100 dark:border-rose-800/50', ring: 'ring-rose-400' },
+    { rating: 'hard', label: tr('С трудом', 'Hard'), base: 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 border-amber-100 dark:border-amber-800/50', ring: 'ring-amber-400' },
+    { rating: 'good', label: tr('Вспомнил', 'Remembered'), base: 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 border-slate-200 dark:border-slate-600', ring: 'ring-slate-400' },
+    { rating: 'easy', label: tr('Легко', 'Easy'), base: 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 border-emerald-100 dark:border-emerald-800/50', ring: 'ring-emerald-400' },
 ];
 
 const suggestedRating = (result: AnswerResult | null): Rating | null => {
@@ -100,7 +101,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
             writeDefinitionCache(source, ru);
             setDefinitionRu({ shown: true, text: ru });
         } catch (error) {
-            setDefinitionRu({ shown: true, error: describeAiError(error, 'Не удалось перевести. Попробуйте ещё раз.') });
+            setDefinitionRu({ shown: true, error: describeAiError(error, tr('Не удалось перевести. Попробуйте ещё раз.', 'Couldn\'t translate. Please try again.')) });
         }
     };
 
@@ -324,7 +325,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                     {frequencyRank !== null && (
                                         <span
                                             className="ml-2 inline-block rounded-md bg-slate-100 px-1.5 py-0.5 align-middle font-mono text-[11px] font-semibold text-slate-500 dark:bg-slate-700 dark:text-slate-300"
-                                            title={`${frequencyRank}-е по частоте слово португальского языка`}
+                                            title={tr(`${frequencyRank}-е по частоте слово португальского языка`, `No. ${frequencyRank} most frequent word in Portuguese`)}
                                         >
                                             #{frequencyRank}
                                         </span>
@@ -358,7 +359,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                 <button
                                     onClick={(e) => { e.stopPropagation(); setPronunciationTarget('word'); setShowPronunciationMode(true); }}
                                     className="p-3 rounded-full bg-violet-50 dark:bg-violet-900/30 text-violet-600 dark:text-violet-300 border border-violet-100 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-900/50 transition-colors"
-                                    title="Практика произношения"
+                                    title={tr('Практика произношения', 'Pronunciation practice')}
                                 >
                                     <MicIcon className="w-5 h-5" />
                                 </button>
@@ -375,12 +376,12 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                             {answerResult && (
                                 <div className={`p-4 rounded-2xl border ${answerResult.verdict === 'correct' ? 'bg-emerald-50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800' : answerResult.verdict === 'almost' ? 'bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800' : 'bg-rose-50 border-rose-200 dark:bg-rose-900/20 dark:border-rose-800'}`}>
                                     <p className={`font-bold ${answerResult.verdict === 'correct' ? 'text-emerald-700 dark:text-emerald-300' : answerResult.verdict === 'almost' ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300'}`}>
-                                        {answerResult.verdict === 'correct' ? '✓ Верно!' : answerResult.verdict === 'almost' ? '≈ Почти! Обратите внимание на написание' : answerResult.given ? '✗ Не совсем' : 'Правильный ответ'}
+                                        {answerResult.verdict === 'correct' ? tr('✓ Верно!', '✓ Correct!') : answerResult.verdict === 'almost' ? tr('≈ Почти! Обратите внимание на написание', '≈ Almost! Check the spelling') : answerResult.given ? tr('✗ Не совсем', '✗ Not quite') : tr('Правильный ответ', 'Correct answer')}
                                     </p>
                                     {answerResult.verdict !== 'correct' && (
                                         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                                            Правильно: <span className="font-bold text-slate-800 dark:text-white">{answerResult.expected}</span>
-                                            {answerResult.given && <> · {answerResult.spoken ? 'распознано' : 'ваш ответ'}: <span className="line-through decoration-rose-400">{answerResult.given}</span></>}
+                                            {tr('Правильно:', 'Correct:')} <span className="font-bold text-slate-800 dark:text-white">{answerResult.expected}</span>
+                                            {answerResult.given && <> · {answerResult.spoken ? tr('распознано', 'recognised') : tr('ваш ответ', 'your answer')}: <span className="line-through decoration-rose-400">{answerResult.given}</span></>}
                                         </p>
                                     )}
                                     {exercise.type === 'cloze' && (
@@ -395,13 +396,13 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                             {card.definition && (
                                 <div>
                                     <div className="flex items-center justify-between mb-2">
-                                        <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Определение</h4>
+                                        <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{tr('Определение', 'Definition')}</h4>
                                         <button
                                             onClick={(e) => { e.stopPropagation(); toggleDefinitionRu(); }}
                                             disabled={definitionRu.loading}
                                             className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition-colors ${definitionRu.shown ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300'}`}
                                         >
-                                            {definitionRu.loading ? <LoaderIcon className="h-3 w-3 animate-spin" /> : '🇷🇺'} {definitionRu.shown ? 'Скрыть перевод' : 'Перевод'}
+                                            {definitionRu.loading ? <LoaderIcon className="h-3 w-3 animate-spin" /> : '🇷🇺'} {definitionRu.shown ? tr('Скрыть перевод', 'Hide translation') : tr('Перевод', 'Translation')}
                                         </button>
                                     </div>
                                     <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-700">
@@ -417,7 +418,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                             {/* Context / Examples with Level Tabs */}
                             <div>
                                 <div className="flex justify-between items-end mb-3">
-                                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Пример контекста</h4>
+                                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{tr('Пример контекста', 'Example in context')}</h4>
                                     <div className="flex bg-slate-100 dark:bg-slate-700 p-0.5 rounded-lg">
                                         {(['A1', 'A2', 'B1', 'B2'] as const).map(lvl => (
                                             <button
@@ -448,14 +449,14 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                         <p className="text-slate-500 dark:text-slate-400 text-sm">{currentExample.translation}</p>
                                     </div>
                                 ) : (
-                                    <p className="text-sm text-slate-400 italic p-4">Пример для этого уровня не найден.</p>
+                                    <p className="text-sm text-slate-400 italic p-4">{tr('Пример для этого уровня не найден.', 'No example for this level.')}</p>
                                 )}
                             </div>
 
                             {/* Lines from video lessons — separate from the level examples */}
                             {videoExamples.length > 0 && (
                                 <div>
-                                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-2 tracking-wider">{videoExamples.every(ex => !ex.source?.url && !ex.source?.lessonId) ? '📖 Из истории' : '🎬 Из видео'}</h4>
+                                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-2 tracking-wider">{videoExamples.every(ex => !ex.source?.url && !ex.source?.lessonId) ? tr('📖 Из истории', '📖 From a story') : tr('🎬 Из видео', '🎬 From a video')}</h4>
                                     {videoExamples.map((ex, i) => {
                                         const long = ex.sentence.length > 220;
                                         return (
@@ -463,14 +464,14 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                                 <p className={`text-slate-800 dark:text-slate-200 font-serif leading-relaxed ${long && !showFullVideo ? 'line-clamp-3' : ''}`}>{ex.sentence.replace(/^\[?(\d{1,2}:)?\d{1,2}:\d{2}\]?\s*/, '')}</p>
                                                 {long && (
                                                     <button onClick={(e) => { e.stopPropagation(); setShowFullVideo(v => !v); }} className="mt-1 text-xs font-bold text-slate-400 hover:text-slate-600">
-                                                        {showFullVideo ? 'Свернуть' : 'Показать полностью'}
+                                                        {showFullVideo ? tr('Свернуть', 'Collapse') : tr('Показать полностью', 'Show in full')}
                                                     </button>
                                                 )}
                                                 {ex.translation && <p className="mt-1 text-slate-500 dark:text-slate-400 text-sm">{ex.translation}</p>}
                                                 <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                                                     {ex.source?.title ? <>«{ex.source.title}»</> : null}
                                                     {ex.source?.url && (
-                                                        <a href={ex.source.url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="ml-2 font-bold text-rose-600 hover:underline dark:text-rose-300">▶ смотреть момент</a>
+                                                        <a href={ex.source.url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="ml-2 font-bold text-rose-600 hover:underline dark:text-rose-300">{tr('▶ смотреть момент', '▶ watch the moment')}</a>
                                                     )}
                                                 </p>
                                             </div>
@@ -483,8 +484,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                             {card.grammarNotes && (
                                 <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-sm text-amber-900/80 dark:text-amber-100/80 border border-amber-100 dark:border-amber-800/30">
                                     <div className="flex items-center gap-2 mb-2 text-amber-600 dark:text-amber-400 font-bold uppercase text-xs">
-                                        <BookIcon className="w-3 h-3" /> Грамматика
-                                    </div>
+                                        <BookIcon className="w-3 h-3" /> {tr('Грамматика', 'Grammar')}</div>
                                     {card.grammarNotes}
                                 </div>
                             )}
@@ -534,7 +534,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                     onClick={(e) => e.stopPropagation()}
                 >
                     <div className="p-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-800">
-                        <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2"><GridIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> Спряжение</h3>
+                        <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2"><GridIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> {tr('Спряжение', 'Conjugation')}</h3>
                         <button onClick={() => setShowConjugation(false)} className="p-2 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-full text-slate-500 dark:text-slate-400"><XIcon className="w-5 h-5" /></button>
                     </div>
 
@@ -544,10 +544,10 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                             onChange={(e) => setConjugationTense(e.target.value as any)}
                             className="w-full p-3 rounded-xl border border-indigo-100 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-900 dark:text-indigo-200 font-bold mb-6 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         >
-                            <option value="presente">Presente (Настоящее)</option>
-                            <option value="perfeito">Pretérito Perfeito (Прош. сов.)</option>
-                            <option value="imperfeito">Pretérito Imperfeito (Прош. несов.)</option>
-                            <option value="futuro">Futuro (Будущее)</option>
+                            <option value="presente">{tr('Presente (Настоящее)', 'Presente (present)')}</option>
+                            <option value="perfeito">{tr('Pretérito Perfeito (Прош. сов.)', 'Pretérito Perfeito (simple past)')}</option>
+                            <option value="imperfeito">{tr('Pretérito Imperfeito (Прош. несов.)', 'Pretérito Imperfeito (imperfect)')}</option>
+                            <option value="futuro">{tr('Futuro (Будущее)', 'Futuro (future)')}</option>
                         </select>
 
                         <div className="space-y-4">
@@ -579,7 +579,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                         <div className="flex justify-between items-center mb-6">
                             <div className="flex items-center gap-2">
                                 <MicIcon className="w-6 h-6 text-violet-600 dark:text-violet-400" />
-                                <h3 className="text-lg font-bold text-slate-800 dark:text-white">Практика произношения</h3>
+                                <h3 className="text-lg font-bold text-slate-800 dark:text-white">{tr('Практика произношения', 'Pronunciation practice')}</h3>
                             </div>
                             <button
                                 onClick={() => { setShowPronunciationMode(false); speech.reset(); }}
@@ -591,7 +591,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
 
                         {/* Target Text */}
                         <div className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-2xl mb-6 text-center">
-                            <p className="text-xs text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-wide">Произнесите:</p>
+                            <p className="text-xs text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-wide">{tr('Произнесите:', 'Say:')}</p>
                             <p className="text-2xl font-bold text-slate-800 dark:text-white">
                                 {pronunciationTarget === 'word' ? card.originalTerm : currentExample?.sentence}
                             </p>
@@ -642,8 +642,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                         onClick={() => speech.reset()}
                                         className="px-4 py-2 bg-rose-100 dark:bg-rose-800/30 text-rose-700 dark:text-rose-300 rounded-xl font-medium hover:bg-rose-200 dark:hover:bg-rose-800/50"
                                     >
-                                        Попробовать снова
-                                    </button>
+                                        {tr('Попробовать снова', 'Try again')}</button>
                                 </div>
                             )}
 
@@ -669,7 +668,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
 
                                     {/* What was heard */}
                                     <div className="p-3 bg-slate-100 dark:bg-slate-700 rounded-xl">
-                                        <p className="text-xs text-slate-400 dark:text-slate-500 mb-1">Распознано:</p>
+                                        <p className="text-xs text-slate-400 dark:text-slate-500 mb-1">{tr('Распознано:', 'Recognised:')}</p>
                                         <p className="text-slate-700 dark:text-slate-200 font-medium">"{speech.result.heard}"</p>
                                     </div>
 
@@ -679,8 +678,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                             onClick={() => speech.playRecording()}
                                             className="w-full py-3 flex items-center justify-center gap-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-xl font-bold hover:bg-indigo-200 dark:hover:bg-indigo-900/50 transition-colors"
                                         >
-                                            🎧 Послушать свою запись
-                                        </button>
+                                            {tr('🎧 Послушать свою запись', '🎧 Play your recording')}</button>
                                     )}
 
                                     {/* Try Again */}
@@ -688,8 +686,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                         onClick={() => speech.reset()}
                                         className="w-full py-3 bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 rounded-xl font-bold hover:bg-violet-200 dark:hover:bg-violet-900/50 transition-colors"
                                     >
-                                        Попробовать снова
-                                    </button>
+                                        {tr('Попробовать снова', 'Try again')}</button>
                                 </div>
                             )}
                         </div>
@@ -703,8 +700,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                 }}
                                 className="mt-4 w-full py-3 flex items-center justify-center gap-2 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl font-medium hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
                             >
-                                <VolumeIcon className="w-5 h-5" /> Послушать произношение
-                            </button>
+                                <VolumeIcon className="w-5 h-5" /> {tr('Послушать произношение', 'Listen to the pronunciation')}</button>
                         )}
                     </div>
                 </div>

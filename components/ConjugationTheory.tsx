@@ -3,6 +3,7 @@ import { PERSONS, PERSON_LABELS, Tense, conjugate, isIrregularIn } from '../doma
 import { MODEL_VERBS, THEORY, TheoryTopic } from '../domain/conjugationTheory';
 import { BookIcon, GridIcon } from './Icons';
 
+import { tr } from '../lib/i18n';
 /** Minimal inline formatting: **bold** and *italic*. */
 const Rich: React.FC<{ text: string }> = ({ text }) => {
     const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).filter(Boolean);
@@ -53,7 +54,7 @@ const VerbCard: React.FC<{ verb: string; tense: Tense }> = ({ verb, tense }) => 
     return (
         <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-700/40">
             <p className="mb-1 font-serif font-bold text-slate-800 dark:text-white">
-                {verb} {irregular && <span className="ml-1 rounded bg-amber-100 px-1 font-sans text-[10px] font-bold uppercase text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">неправ.</span>}
+                {verb} {irregular && <span className="ml-1 rounded bg-amber-100 px-1 font-sans text-[10px] font-bold uppercase text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">{tr('неправ.', 'irreg.')}</span>}
             </p>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                 {PERSONS.map(p => table[tense][p]).join(' · ')}
@@ -98,7 +99,7 @@ const ConjugationTheory: React.FC<Props> = ({ openId, onOpen, onPractice }) => {
     if (topic) {
         return (
             <div className="space-y-4">
-                <button onClick={() => onOpen(null)} className="text-sm font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400">← Все темы</button>
+                <button onClick={() => onOpen(null)} className="text-sm font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400">{tr('← Все темы', '← All topics')}</button>
                 <header>
                     <h3 className="serif text-2xl font-bold text-slate-800 dark:text-white">{topic.title}</h3>
                     <p className="text-sm text-slate-500 dark:text-slate-400">{topic.subtitle}</p>
@@ -106,12 +107,11 @@ const ConjugationTheory: React.FC<Props> = ({ openId, onOpen, onPractice }) => {
                 <Section topic={topic} />
                 {topic.tense ? (
                     <button onClick={() => onPractice(topic.tense!)} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 py-4 text-lg font-bold text-white shadow-lg hover:bg-indigo-700">
-                        <GridIcon className="h-5 w-5" /> Практиковать: {topic.title.split(' — ')[0]}
+                        <GridIcon className="h-5 w-5" /> {tr('Практиковать:', 'Practise:')} {topic.title.split(' — ')[0]}
                     </button>
                 ) : (
                     <button onClick={() => onOpen('presente')} className="w-full rounded-2xl bg-indigo-600 py-4 text-lg font-bold text-white shadow-lg hover:bg-indigo-700">
-                        Дальше: Presente →
-                    </button>
+                        {tr('Дальше: Presente →', 'Next: Presente →')}</button>
                 )}
             </div>
         );

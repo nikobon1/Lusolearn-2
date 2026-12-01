@@ -12,6 +12,7 @@ import type { PracticeLog } from '../hooks/usePracticeLog';
 import { useCustomPhrases } from '../hooks/useCustomPhrases';
 import type { CefrLevel } from '../domain/reviewExercise';
 
+import { tr } from '../lib/i18n';
 interface Props {
     cards: Flashcard[];
     userId?: string;
@@ -33,9 +34,9 @@ interface Draft {
     keep: Set<number>;
 }
 
-const EXAMPLE_REQUESTS = ['Снимаю квартиру: разговор с хозяином', 'Ветеринар: записать собаку', 'Парикмахерская', 'Автосервис: машина не заводится', 'Школа ребёнка: разговор с учителем'];
+const EXAMPLE_REQUESTS = [tr('Снимаю квартиру: разговор с хозяином', 'Renting a flat: talking to the landlord'), tr('Ветеринар: записать собаку', 'Vet: booking an appointment for my dog'), tr('Парикмахерская', 'Hairdresser'), tr('Автосервис: машина не заводится', 'Car repair: the car won\'t start'), tr('Школа ребёнка: разговор с учителем', 'My child\'s school: talking to the teacher')];
 
-const FOLDER = 'Фразы-шаблоны';
+const FOLDER = tr('Фразы-шаблоны', 'Phrase templates');
 const TAG = 'шаблон';
 const COUNTS = [10, 20];
 const REQUEUE_GAP = 3;
@@ -52,7 +53,7 @@ const SayButton: React.FC<{ text: string }> = ({ text }) => {
                 try { await loadAudio(text); await playAudio(text, 0.9); } catch { /* audio unavailable */ } finally { setBusy(false); }
             }}
             className="flex-shrink-0 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-700"
-            title="Послушать"
+            title={tr('Послушать', 'Listen')}
         >
             {busy ? <LoaderIcon className="h-4 w-4 animate-spin" /> : <VolumeIcon className="h-4 w-4" />}
         </button>
@@ -66,7 +67,7 @@ const TemplateCard: React.FC<{ t: PhraseTemplate; inCards: boolean; open: boolea
                 <span className="block font-serif text-lg font-bold text-slate-800 dark:text-white">{t.pt}</span>
                 <span className="block text-sm text-slate-500 dark:text-slate-400">{t.ru}</span>
             </span>
-            {inCards && <span className="flex-shrink-0 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">в карточках</span>}
+            {inCards && <span className="flex-shrink-0 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">{tr('в карточках', 'in cards')}</span>}
         </button>
         {open && (
             <div className="space-y-2 border-t border-slate-100 px-4 pb-4 pt-3 dark:border-slate-700">
@@ -83,7 +84,7 @@ const TemplateCard: React.FC<{ t: PhraseTemplate; inCards: boolean; open: boolea
                     ))}
                 </ul>
                 {onRemove && (
-                    <button onClick={onRemove} className="text-xs font-bold text-slate-400 hover:text-rose-500">Удалить этот шаблон</button>
+                    <button onClick={onRemove} className="text-xs font-bold text-slate-400 hover:text-rose-500">{tr('Удалить этот шаблон', 'Delete this template')}</button>
                 )}
             </div>
         )}
@@ -95,7 +96,7 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
     const allTemplates = useMemo(() => [...TEMPLATES, ...custom.templates], [custom.templates]);
     const allSituations: SituationInfo[] = useMemo(() => [...SITUATIONS, ...custom.situations], [custom.situations]);
     const customIds = useMemo(() => new Set(custom.templates.map(t => t.id)), [custom.templates]);
-    const situationLabel = (id: Situation) => allSituations.find(s => s.id === id)?.label || 'Свои фразы';
+    const situationLabel = (id: Situation) => allSituations.find(s => s.id === id)?.label || tr('Свои фразы', 'My phrases');
 
     // Generation: own situation or more templates
     const [askOpen, setAskOpen] = useState(false);
@@ -149,10 +150,10 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                 createdAt: now + i,
             }));
             await onCardsCreated(newCards);
-            notifySuccess(`Добавлено в карточки: ${newCards.length} (папка «${FOLDER}»)`);
+            notifySuccess(tr(`Добавлено в карточки: ${newCards.length} (папка «${FOLDER}»)`, `Added to cards: ${newCards.length} (folder “${FOLDER}”)`));
         } catch (error) {
             console.error(error);
-            notifyError('Не удалось добавить шаблоны в карточки.');
+            notifyError(tr('Не удалось добавить шаблоны в карточки.', 'Couldn\'t add the templates to cards.'));
         } finally {
             setAdding(false);
         }
@@ -182,7 +183,7 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
             setDraft({ mode: 'new', situation: { id: `u-${self.crypto.randomUUID().slice(0, 8)}`, label: set.label, emoji: set.emoji, request: req }, templates: set.templates, keep: new Set(set.templates.map((_, i) => i)) });
             setAskOpen(false);
         } catch (error) {
-            notifyError(describeAiError(error, 'Не получилось составить шаблоны. Попробуйте описать ситуацию иначе.'));
+            notifyError(describeAiError(error, tr('Не получилось составить шаблоны. Попробуйте описать ситуацию иначе.', 'Couldn\'t create templates. Try describing the situation differently.')));
         } finally {
             setGenerating(false);
         }
@@ -204,7 +205,7 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                 setDraft({ mode: 'more', situation: { ...sit, request: own?.request || sit.label }, templates: set.templates, keep: new Set(set.templates.map((_, i) => i)) });
             }
         } catch (error) {
-            notifyError(describeAiError(error, 'Не получилось составить новые шаблоны. Попробуйте ещё раз.'));
+            notifyError(describeAiError(error, tr('Не получилось составить новые шаблоны. Попробуйте ещё раз.', 'Couldn\'t create new templates. Please try again.')));
         } finally {
             setGenerating(false);
         }
@@ -223,7 +224,7 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
         }
         setSituations(new Set([sitId]));
         setDraft(null);
-        notifySuccess(draft.mode === 'new' ? `Ситуация «${draft.situation.label}»: ${made.length} шаблонов` : `Добавлено шаблонов: ${made.length}`);
+        notifySuccess(draft.mode === 'new' ? tr(`Ситуация «${draft.situation.label}»: ${made.length} шаблонов`, `Situation “${draft.situation.label}”: ${made.length} templates`) : tr(`Добавлено шаблонов: ${made.length}`, `Templates added: ${made.length}`));
     };
 
     const removeOwnSituation = (id: Situation) => {
@@ -296,7 +297,7 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                 <div className="mx-auto max-w-2xl space-y-4">
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-800">
                         <CheckCircleIcon className="mx-auto mb-2 h-10 w-10 text-emerald-500" />
-                        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Собрано: {ok} из {results.length}</h2>
+                        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{tr('Собрано:', 'Built:')} {ok} {tr('из', 'of')} {results.length}</h2>
                     </div>
                     {wrong.length > 0 && (
                         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800">
@@ -309,11 +310,11 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                         </ul>
                     )}
                     <div className="grid gap-2 sm:grid-cols-2">
-                        {wrong.length > 0 && <button onClick={() => start(wrong.map(w => w.item))} className="rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700">Повторить ошибки · {wrong.length}</button>}
+                        {wrong.length > 0 && <button onClick={() => start(wrong.map(w => w.item))} className="rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700">{tr('Повторить ошибки ·', 'Retry mistakes ·')} {wrong.length}</button>}
                         {quickStart && onQuickDone && (
-                            <button onClick={onQuickDone} className="rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700 sm:col-span-2">Дальше по занятию →</button>
+                            <button onClick={onQuickDone} className="rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700 sm:col-span-2">{tr('Дальше по занятию →', 'Continue today\'s session →')}</button>
                         )}
-                        <button onClick={() => setPhase('browse')} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200">К фразам</button>
+                        <button onClick={() => setPhase('browse')} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200">{tr('К фразам', 'Back to phrases')}</button>
                     </div>
                 </div>
             </div>
@@ -327,7 +328,7 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
             <div className="flex-1 overflow-y-auto p-4 md:p-8">
                 <div className="mx-auto max-w-xl space-y-4">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => setPhase('browse')} className="rounded-full p-1 text-slate-400 hover:text-slate-600" title="Закончить"><XIcon className="h-5 w-5" /></button>
+                        <button onClick={() => setPhase('browse')} className="rounded-full p-1 text-slate-400 hover:text-slate-600" title={tr('Закончить', 'Finish')}><XIcon className="h-5 w-5" /></button>
                         <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                             <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(index / queue.length) * 100}%` }} />
                         </div>
@@ -336,44 +337,44 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
 
                     <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
                         <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-                            Скажите по-португальски {current.retry && <span className="ml-1 text-rose-500">· ещё раз</span>}
+                            {tr('Скажите по-португальски', 'Say it in Portuguese')} {current.retry && <span className="ml-1 text-rose-500">{tr('· ещё раз', '· once more')}</span>}
                         </p>
                         <p className="mb-4 text-2xl font-bold text-slate-800 dark:text-white">{current.example.ru}</p>
                         <p className="mb-4 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-slate-700/40 dark:text-slate-300">
-                            Шаблон: <span className="font-serif font-bold text-slate-800 dark:text-white">{t.pt}</span>
-                            <span className="mt-0.5 block text-xs text-slate-400">Напишите всю фразу или только то, что стоит вместо «…»</span>
+                            {tr('Шаблон:', 'Template:')} <span className="font-serif font-bold text-slate-800 dark:text-white">{t.pt}</span>
+                            <span className="mt-0.5 block text-xs text-slate-400">{tr('Напишите всю фразу или только то, что стоит вместо «…»', 'Write the whole phrase or just what goes in place of “…”')}</span>
                         </p>
 
                         {!checked ? (
                             <div className="space-y-2">
                                 <input ref={inputRef} value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') check(); }}
-                                    placeholder="Фраза по-португальски" autoComplete="off" autoCorrect="off" spellCheck={false} lang="pt-PT"
+                                    placeholder={tr('Фраза по-португальски', 'Phrase in Portuguese')} autoComplete="off" autoCorrect="off" spellCheck={false} lang="pt-PT"
                                     className="w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 text-lg text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" />
-                                {showHint && <p className="text-sm text-slate-500">Начало: <span className="font-serif font-bold">{current.example.pt.split(' ').slice(0, Math.ceil(current.example.pt.split(' ').length / 2)).join(' ')} …</span></p>}
+                                {showHint && <p className="text-sm text-slate-500">{tr('Начало:', 'Beginning:')} <span className="font-serif font-bold">{current.example.pt.split(' ').slice(0, Math.ceil(current.example.pt.split(' ').length / 2)).join(' ')} …</span></p>}
                                 <div className="grid grid-cols-3 gap-2">
-                                    <button onClick={() => check(true)} className="rounded-2xl bg-slate-100 py-3 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">Не знаю</button>
-                                    <button onClick={() => setShowHint(true)} disabled={showHint} className="rounded-2xl bg-amber-50 py-3 text-sm font-bold text-amber-700 hover:bg-amber-100 disabled:opacity-40 dark:bg-amber-900/20 dark:text-amber-300">Подсказка</button>
-                                    <button onClick={() => check()} disabled={!value.trim()} className="rounded-2xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-40">Проверить</button>
+                                    <button onClick={() => check(true)} className="rounded-2xl bg-slate-100 py-3 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">{tr('Не знаю', 'I don\'t know')}</button>
+                                    <button onClick={() => setShowHint(true)} disabled={showHint} className="rounded-2xl bg-amber-50 py-3 text-sm font-bold text-amber-700 hover:bg-amber-100 disabled:opacity-40 dark:bg-amber-900/20 dark:text-amber-300">{tr('Подсказка', 'Hint')}</button>
+                                    <button onClick={() => check()} disabled={!value.trim()} className="rounded-2xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-40">{tr('Проверить', 'Check')}</button>
                                 </div>
                             </div>
                         ) : (
                             <div className="space-y-3">
                                 <div className={`rounded-2xl border p-3 ${checked.verdict === 'correct' ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-900/20' : checked.verdict === 'almost' ? 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20' : 'border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-900/20'}`}>
                                     <p className="font-bold text-slate-800 dark:text-white">
-                                        {checked.verdict === 'correct' ? (checked.overridden ? '✓ Засчитано' : checked.bySlot ? '✓ Верно! Целиком фраза звучит так:' : '✓ Верно') : checked.verdict === 'almost' ? '≈ Почти — сравните написание' : '✗ Правильно так:'}
+                                        {checked.verdict === 'correct' ? (checked.overridden ? tr('✓ Засчитано', '✓ Accepted') : checked.bySlot ? tr('✓ Верно! Целиком фраза звучит так:', '✓ Correct! The whole phrase is:') : tr('✓ Верно', '✓ Correct')) : checked.verdict === 'almost' ? tr('≈ Почти — сравните написание', '≈ Almost — compare the spelling') : tr('✗ Правильно так:', '✗ The correct version:')}
                                     </p>
                                     <div className="mt-1 flex items-center gap-2">
                                         <p className="flex-1 font-serif text-lg text-slate-800 dark:text-slate-100">{current.example.pt}</p>
                                         <SayButton text={current.example.pt} />
                                     </div>
-                                    {checked.given && checked.verdict !== 'correct' && <p className="text-sm text-slate-500">ваш ответ: {checked.given}</p>}
+                                    {checked.given && checked.verdict !== 'correct' && <p className="text-sm text-slate-500">{tr('ваш ответ:', 'your answer:')} {checked.given}</p>}
                                 </div>
                                 <p className="text-sm text-amber-800 dark:text-amber-300">💡 {t.note}</p>
                                 {checked.verdict === 'wrong' && checked.given && (
-                                    <button onClick={acceptMine} className="w-full rounded-2xl border border-slate-200 py-2 text-sm font-bold text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-700">Мой вариант тоже правильный</button>
+                                    <button onClick={acceptMine} className="w-full rounded-2xl border border-slate-200 py-2 text-sm font-bold text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-700">{tr('Мой вариант тоже правильный', 'My answer is also correct')}</button>
                                 )}
                                 <button onClick={next} autoFocus className="w-full rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700">
-                                    {index + 1 >= queue.length ? 'Итоги' : 'Дальше'}
+                                    {index + 1 >= queue.length ? tr('Итоги', 'Results') : tr('Дальше', 'Next')}
                                 </button>
                             </div>
                         )}
@@ -388,10 +389,9 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
             <div className="mx-auto max-w-2xl space-y-5">
                 <header>
-                    <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">Фразы-шаблоны</h2>
+                    <h2 className="serif text-3xl font-bold text-slate-800 dark:text-white">{tr('Фразы-шаблоны', 'Phrase templates')}</h2>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                        Готовые конструкции для бытовых ситуаций: выучите шаблон — и подставляйте нужные слова. Европейский португальский.
-                    </p>
+                        {tr('Готовые конструкции для бытовых ситуаций: выучите шаблон — и подставляйте нужные слова. Европейский португальский.', 'Ready-made chunks for everyday situations: learn the template and plug in the words you need. European Portuguese.')}</p>
                 </header>
 
                 <div className="flex flex-wrap gap-1.5">
@@ -403,16 +403,15 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                     ))}
                     <button onClick={() => setAskOpen(true)}
                         className="rounded-full border-2 border-dashed border-emerald-400 px-3 py-1 text-sm font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/20">
-                        ＋ Своя ситуация
-                    </button>
+                        {tr('＋ Своя ситуация', '＋ My own situation')}</button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-900/20">
-                    <span className="text-sm font-bold text-emerald-800 dark:text-emerald-300">Тренировка «Соберите фразу»:</span>
+                    <span className="text-sm font-bold text-emerald-800 dark:text-emerald-300">{tr('Тренировка «Соберите фразу»:', '“Build the phrase” practice:')}</span>
                     {COUNTS.map(n => (
                         <button key={n} onClick={() => setCount(n)} className={`h-8 w-10 rounded-lg text-sm font-bold ${count === n ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 dark:bg-slate-700 dark:text-slate-300'}`}>{n}</button>
                     ))}
-                    <button onClick={() => start()} className="ml-auto rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700">Начать</button>
+                    <button onClick={() => start()} className="ml-auto rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700">{tr('Начать', 'Start')}</button>
                 </div>
 
                 <ul className="space-y-2">
@@ -430,9 +429,9 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                                 <button onClick={() => generateMore(sit)} disabled={generating}
                                     className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-50 py-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:bg-indigo-900/20 dark:text-indigo-300">
                                     {generating ? <LoaderIcon className="h-4 w-4 animate-spin" /> : <SparklesIcon className="h-4 w-4" />}
-                                    {generating ? 'Составляю шаблоны…' : `Ещё шаблоны · ${sit.emoji} ${sit.label}`}
+                                    {generating ? tr('Составляю шаблоны…', 'Creating templates…') : tr(`Ещё шаблоны · ${sit.emoji} ${sit.label}`, `More templates · ${sit.emoji} ${sit.label}`)}
                                 </button>
-                                {own && <button onClick={() => removeOwnSituation(sit.id)} className="px-2 text-xs font-bold text-slate-400 hover:text-rose-500">Удалить ситуацию</button>}
+                                {own && <button onClick={() => removeOwnSituation(sit.id)} className="px-2 text-xs font-bold text-slate-400 hover:text-rose-500">{tr('Удалить ситуацию', 'Delete situation')}</button>}
                             </div>
                         );
                     })}
@@ -441,18 +440,18 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                 <button onClick={addToCards} disabled={toAdd.length === 0 || adding}
                     className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-emerald-600 py-3 font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 dark:text-emerald-300 dark:hover:bg-emerald-900/20">
                     {adding ? <LoaderIcon className="h-5 w-5 animate-spin" /> : <PlusIcon className="h-5 w-5" />}
-                    {toAdd.length === 0 ? 'Все шаблоны этих ситуаций уже в карточках' : `Добавить в карточки · ${toAdd.length}`}
+                    {toAdd.length === 0 ? tr('Все шаблоны этих ситуаций уже в карточках', 'All templates of these situations are already in your cards') : tr(`Добавить в карточки · ${toAdd.length}`, `Add to cards · ${toAdd.length}`)}
                 </button>
-                <p className="text-center text-xs text-slate-400">Шаблоны попадут в папку «{FOLDER}» и будут повторяться в дневном плане.</p>
+                <p className="text-center text-xs text-slate-400">{tr('Шаблоны попадут в папку «', 'Templates go into the folder “')}{FOLDER}{tr('» и будут повторяться в дневном плане.', '” and will be reviewed in your daily plan.')}</p>
             </div>
 
             {askOpen && (
                 <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => !generating && setAskOpen(false)}>
                     <div className="w-full max-w-md space-y-3 rounded-3xl bg-white p-5 shadow-2xl dark:bg-slate-800" onClick={e => e.stopPropagation()}>
-                        <h3 className="text-lg font-bold text-slate-800 dark:text-white">Своя ситуация</h3>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">Опишите своими словами, где нужны фразы. ИИ составит 5–6 шаблонов на европейском португальском — вы выберете, какие оставить.</p>
+                        <h3 className="text-lg font-bold text-slate-800 dark:text-white">{tr('Своя ситуация', 'My own situation')}</h3>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Опишите своими словами, где нужны фразы. ИИ составит 5–6 шаблонов на европейском португальском — вы выберете, какие оставить.', 'Describe in your own words where you need phrases. The AI will write 5–6 templates in European Portuguese — you choose which to keep.')}</p>
                         <textarea value={request} onChange={e => setRequest(e.target.value)} rows={3} maxLength={300} autoFocus
-                            placeholder="Например: снимаю квартиру, разговор с хозяином"
+                            placeholder={tr('Например: снимаю квартиру, разговор с хозяином', 'For example: renting a flat, talking to the landlord')}
                             className="w-full resize-none rounded-2xl border-2 border-slate-200 bg-white px-3 py-2 text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" />
                         <div className="flex flex-wrap gap-1.5">
                             {EXAMPLE_REQUESTS.map(r => (
@@ -460,10 +459,10 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                             ))}
                         </div>
                         <div className="grid grid-cols-2 gap-2 pt-1">
-                            <button onClick={() => setAskOpen(false)} disabled={generating} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">Отмена</button>
+                            <button onClick={() => setAskOpen(false)} disabled={generating} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">{tr('Отмена', 'Cancel')}</button>
                             <button onClick={() => generateNew(request)} disabled={!request.trim() || generating}
                                 className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700 disabled:opacity-40">
-                                {generating ? <><LoaderIcon className="h-4 w-4 animate-spin" /> ~10 с…</> : 'Составить'}
+                                {generating ? <><LoaderIcon className="h-4 w-4 animate-spin" /> {tr('~10 с…', '~10 s…')}</> : tr('Составить', 'Create')}
                             </button>
                         </div>
                     </div>
@@ -474,9 +473,9 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                 <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/40 p-3 backdrop-blur-sm sm:items-center">
                     <div className="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-3xl bg-white shadow-2xl dark:bg-slate-800">
                         <div className="border-b border-slate-100 p-5 pb-3 dark:border-slate-700">
-                            <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">{draft.mode === 'new' ? 'Новая ситуация' : 'Новые шаблоны'}</p>
+                            <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">{draft.mode === 'new' ? tr('Новая ситуация', 'New situation') : tr('Новые шаблоны', 'New templates')}</p>
                             <h3 className="text-lg font-bold text-slate-800 dark:text-white">{draft.situation.emoji} {draft.situation.label}</h3>
-                            <p className="text-xs text-slate-400">Снимите галочку с тех, что не нужны. Нажмите на шаблон, чтобы увидеть примеры.</p>
+                            <p className="text-xs text-slate-400">{tr('Снимите галочку с тех, что не нужны. Нажмите на шаблон, чтобы увидеть примеры.', 'Untick the ones you don\'t need. Tap a template to see examples.')}</p>
                         </div>
                         <ul className="flex-1 space-y-2 overflow-y-auto p-4">
                             {draft.templates.map((t, i) => {
@@ -492,7 +491,7 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                                             </span>
                                         </label>
                                         <details className="mt-2 pl-7">
-                                            <summary className="cursor-pointer text-xs font-bold text-slate-400">Примеры · {t.examples.length}</summary>
+                                            <summary className="cursor-pointer text-xs font-bold text-slate-400">{tr('Примеры ·', 'Examples ·')} {t.examples.length}</summary>
                                             <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">💡 {t.note}</p>
                                             <ul className="mt-1 space-y-1">
                                                 {t.examples.map((ex, j) => (
@@ -507,12 +506,11 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                         <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-4 dark:border-slate-700">
                             <button onClick={() => generateMore(draft.situation, draft)} disabled={generating}
                                 className="flex items-center justify-center gap-2 rounded-2xl bg-indigo-50 py-3 text-sm font-bold text-indigo-700 disabled:opacity-50 dark:bg-indigo-900/20 dark:text-indigo-300">
-                                {generating ? <LoaderIcon className="h-4 w-4 animate-spin" /> : <SparklesIcon className="h-4 w-4" />} Ещё варианты
-                            </button>
+                                {generating ? <LoaderIcon className="h-4 w-4 animate-spin" /> : <SparklesIcon className="h-4 w-4" />} {tr('Ещё варианты', 'More options')}</button>
                             <button onClick={saveDraft} disabled={generating} className="rounded-2xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-40">
-                                {draft.keep.size ? `Сохранить · ${draft.keep.size}` : 'Закрыть'}
+                                {draft.keep.size ? tr(`Сохранить · ${draft.keep.size}`, `Save · ${draft.keep.size}`) : tr('Закрыть', 'Close')}
                             </button>
-                            <button onClick={() => setDraft(null)} disabled={generating} className="col-span-2 py-1 text-xs font-bold text-slate-400 hover:text-slate-600">Отмена — ничего не сохранять</button>
+                            <button onClick={() => setDraft(null)} disabled={generating} className="col-span-2 py-1 text-xs font-bold text-slate-400 hover:text-slate-600">{tr('Отмена — ничего не сохранять', 'Cancel — don\'t save anything')}</button>
                         </div>
                     </div>
                 </div>

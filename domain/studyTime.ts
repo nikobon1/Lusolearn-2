@@ -1,5 +1,6 @@
 import { dayKey } from './practiceLog';
 
+import { tr } from '../lib/i18n';
 /** Seconds of study per day: { "2026-11-27": 840, … } */
 export type DaySeconds = Record<string, number>;
 /** Per device, so two devices' time adds up instead of overwriting each other. */
@@ -50,7 +51,7 @@ export const lastDays = (seconds: DaySeconds, days = 7, now = Date.now()) =>
     });
 
 export const formatMinutes = (min: number) => {
-    if (min < 60) return `${min} мин`;
+    if (min < 60) return tr(`${min} мин`, `${min} min`);
     const h = Math.floor(min / 60), m = min % 60;
-    return m ? `${h} ч ${m} мин` : `${h} ч`;
+    return m ? tr(`${h} ч ${m} мин`, `${h} h ${m} min`) : tr(`${h} ч`, `${h} h`);
 };

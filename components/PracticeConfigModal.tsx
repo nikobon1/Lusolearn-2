@@ -3,6 +3,7 @@ import { Flashcard, Folder } from '../types';
 import { normalizeFrequency } from '../domain/frequency';
 import { XIcon } from './Icons';
 
+import { tr } from '../lib/i18n';
 interface Props {
     cards: Flashcard[];
     folders: Folder[];
@@ -69,10 +70,10 @@ const PracticeConfigModal: React.FC<Props> = ({ cards, folders, onClose, onStart
     };
 
     const sources: { id: Source; label: string; disabled?: boolean }[] = [
-        { id: 'all', label: 'Все карточки' },
-        { id: 'folder', label: 'Папка', disabled: usedFolders.length === 0 },
-        { id: 'tag', label: 'Тег', disabled: tags.length === 0 },
-        { id: 'frequency', label: 'Частотность' },
+        { id: 'all', label: tr('Все карточки', 'All cards') },
+        { id: 'folder', label: tr('Папка', 'Folder'), disabled: usedFolders.length === 0 },
+        { id: 'tag', label: tr('Тег', 'Tag'), disabled: tags.length === 0 },
+        { id: 'frequency', label: tr('Частотность', 'Frequency') },
     ];
     const total = count === 'all' ? pool.length : Math.min(pool.length, count);
 
@@ -80,14 +81,13 @@ const PracticeConfigModal: React.FC<Props> = ({ cards, folders, onClose, onStart
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={onClose}>
             <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-800" onClick={e => e.stopPropagation()}>
                 <div className="mb-2 flex items-center justify-between">
-                    <h3 className="text-lg font-bold text-slate-800 dark:text-white">Свободная тренировка</h3>
+                    <h3 className="text-lg font-bold text-slate-800 dark:text-white">{tr('Свободная тренировка', 'Free practice')}</h3>
                     <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"><XIcon className="h-5 w-5" /></button>
                 </div>
                 <p className="mb-5 text-xs leading-snug text-slate-500 dark:text-slate-400">
-                    Повторите любые карточки — например, слова урока перед походом в банк. Расписание повторений и план на сегодня не меняются.
-                </p>
+                    {tr('Повторите любые карточки — например, слова урока перед походом в банк. Расписание повторений и план на сегодня не меняются.', 'Go through any cards — say, a lesson\'s words before a trip to the bank. Your review schedule and today\'s plan don\'t change.')}</p>
 
-                <p className="mb-2 text-xs font-bold text-slate-500 dark:text-slate-400">Что тренировать</p>
+                <p className="mb-2 text-xs font-bold text-slate-500 dark:text-slate-400">{tr('Что тренировать', 'What to practise')}</p>
                 <div className="mb-3 grid grid-cols-2 gap-2">
                     {sources.map(s => (
                         <button key={s.id} disabled={s.disabled} onClick={() => pickSource(s.id)}
@@ -105,14 +105,14 @@ const PracticeConfigModal: React.FC<Props> = ({ cards, folders, onClose, onStart
                     </div>
                 )}
 
-                <p className="mb-2 text-xs font-bold text-slate-500 dark:text-slate-400">Сколько карточек</p>
+                <p className="mb-2 text-xs font-bold text-slate-500 dark:text-slate-400">{tr('Сколько карточек', 'How many cards')}</p>
                 <div className="mb-5 flex gap-1.5">
-                    {COUNTS.map(n => <Chip key={String(n)} active={count === n} onClick={() => setCount(n)}>{n === 'all' ? 'Все' : n}</Chip>)}
+                    {COUNTS.map(n => <Chip key={String(n)} active={count === n} onClick={() => setCount(n)}>{n === 'all' ? tr('Все', 'All') : n}</Chip>)}
                 </div>
 
                 <button onClick={start} disabled={total === 0}
                     className="w-full rounded-xl bg-emerald-600 py-3.5 font-bold text-white shadow-lg transition-colors hover:bg-emerald-700 disabled:opacity-40">
-                    {pool.length === 0 ? (source === 'all' ? 'Нет карточек' : 'Выберите, что тренировать') : `Начать · ${total}`}
+                    {pool.length === 0 ? (source === 'all' ? tr('Нет карточек', 'No cards') : tr('Выберите, что тренировать', 'Choose what to practise')) : tr(`Начать · ${total}`, `Start · ${total}`)}
                 </button>
             </div>
         </div>
