@@ -143,7 +143,7 @@ const Layout: React.FC<LayoutProps> = ({
                 {children}
 
                 <nav className={`fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 md:hidden ${hideBottomBar ? 'hidden' : ''}`}>
-                    <div className="mx-auto grid max-w-md grid-cols-5 items-end rounded-[28px] border border-slate-200 bg-white/95 px-2 py-2 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] backdrop-blur dark:border-slate-700 dark:bg-slate-800/95">
+                    <div className="mx-auto grid max-w-md grid-cols-4 items-end rounded-[28px] border border-slate-200 bg-white/95 px-2 py-2 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] backdrop-blur dark:border-slate-700 dark:bg-slate-800/95">
                         <button onClick={() => handleViewChange(ViewState.Dashboard)} className={`flex flex-col items-center gap-1 rounded-2xl px-2 py-2 transition-colors ${view === ViewState.Dashboard ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
                             <HomeIcon className="h-5 w-5" />
                             <span className="text-[10px] font-bold uppercase tracking-wider">{tr('Главная', 'Home')}</span>
@@ -157,19 +157,12 @@ const Layout: React.FC<LayoutProps> = ({
                             <span className="text-[10px] font-bold uppercase tracking-wider">{tr('Учить', 'Review')}</span>
                         </button>
 
-                        <button onClick={() => handleViewChange(ViewState.Create)} className="flex flex-col items-center gap-1 rounded-2xl px-2 py-1 text-slate-500 transition-colors hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400">
-                            <span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-lg transition-transform active:scale-95 ${view === ViewState.Create ? 'bg-emerald-700' : 'bg-emerald-600'}`}>
-                                <PlusIcon className="h-6 w-6" />
-                            </span>
-                            <span className="text-[10px] font-bold uppercase tracking-wider">{tr('Создать', 'Create')}</span>
-                        </button>
-
                         <button onClick={() => handleViewChange(ViewState.Frequency)} className={`flex flex-col items-center gap-1 rounded-2xl px-2 py-2 transition-colors ${view === ViewState.Frequency ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
                             <TargetIcon className="h-5 w-5" />
                             <span className="text-[10px] font-bold uppercase tracking-wider">{tr('С нуля', 'From zero')}</span>
                         </button>
 
-                        <button onClick={() => setShowMobileMenu(true)} className={`flex flex-col items-center gap-1 rounded-2xl px-2 py-2 transition-colors ${showMobileMenu || view === ViewState.Lessons || view === ViewState.Conjugation || view === ViewState.Phrases || view === ViewState.Dialogues || view === ViewState.StoryList || view === ViewState.Story ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                        <button onClick={() => setShowMobileMenu(true)} className={`flex flex-col items-center gap-1 rounded-2xl px-2 py-2 transition-colors ${showMobileMenu || view === ViewState.Create || view === ViewState.Lessons || view === ViewState.Conjugation || view === ViewState.Phrases || view === ViewState.Dialogues || view === ViewState.StoryList || view === ViewState.Story ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
                             <SettingsIcon className="h-5 w-5" />
                             <span className="text-[10px] font-bold uppercase tracking-wider">{tr('Ещё', 'More')}</span>
                         </button>
@@ -185,6 +178,12 @@ const Layout: React.FC<LayoutProps> = ({
                                     <span className="font-bold">{tr('Установить приложение', 'Install the app')}</span>
                                 </button>
                             )}
+                            <button onClick={() => handleViewChange(ViewState.Create)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-600 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
+                                <PlusIcon className="h-5 w-5" />
+                                <span className="font-semibold">{tr('Создать', 'Create')}</span>
+                                <span className="min-w-0 truncate text-xs text-slate-400">{tr('Свои слова из текста или фото', 'Your own words from text or a photo')}</span>
+                            </button>
+                            <div className="mx-4 my-1 border-t border-slate-100 dark:border-slate-700" />
                             {PRACTICE_MODES.map(mode => {
                                 const Icon = mode.icon;
                                 return (
