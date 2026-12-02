@@ -38,7 +38,8 @@ const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings,
     const next = nextStep(steps);
     const done = routeDone(steps);
     const started = steps.some(s => s.done) || summary.reviewsDone + summary.newDone > 0;
-    const minutesLeft = steps.filter(s => !s.done && !s.skipped && !s.optional).reduce((m, s) => m + s.minutes, 0);
+    // Sum of exactly the minutes shown in the list, so the badge always matches what the user can add up
+    const minutesLeft = steps.filter(s => !s.done && !s.skipped).reduce((m, s) => m + s.minutes, 0);
 
     return (
         <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
