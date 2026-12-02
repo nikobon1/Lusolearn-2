@@ -11,10 +11,8 @@ import { PlanSettings, PlanSummary } from '../domain/dailyPlan';
 import { Session } from '@supabase/supabase-js';
 import { Flashcard, UserProfile, Folder, ViewState } from '../types';
 import { suggestSmartSorting, SmartSortSuggestion } from '../services/geminiService';
-import { findCardsNeedingImages, regenerateMissingImages } from '../services/images';
 import { simpleHash } from '../lib/hash';
-import { notifyError, notifyInfo, notifySuccess } from '../lib/notifications';
-import { describeAiError } from '../services/client';
+import { notifyError, notifyInfo } from '../lib/notifications';
 import { PRACTICE_MODES, ModeStatusBadge, modeStatus } from './practiceModes';
 import { activeCards } from '../domain/paused';
 import { createFolderRecord, deleteFolderRecord } from '../services/repositories/foldersRepository';
@@ -100,9 +98,6 @@ const DashboardView: React.FC<DashboardProps> = ({
     const [isProactiveSort, setIsProactiveSort] = useState(false);
 
     // Image Regeneration State
-    const [isRegeneratingImages, setIsRegeneratingImages] = useState(false);
-    const [regenerationProgress, setRegenerationProgress] = useState({ current: 0, total: 0, word: '' });
-    const [showImageRegenConfirm, setShowImageRegenConfirm] = useState(false);
 
     // Derived State
     // A folder may exist twice under the same name (created from two places) — treat them as one.
@@ -330,46 +325,6 @@ const DashboardView: React.FC<DashboardProps> = ({
         setSelectedSortItems(newSet);
     };
 
-    // Pictures: find cards whose picture is missing or broken, then restore them
-    const [imagesToFix, setImagesToFix] = useState<Flashcard[]>([]);
-    const regenWords = useMemo(() => new Set(imagesToFix.map(c => c.originalTerm.trim().toLowerCase())).size, [imagesToFix]);
-    const handleRegenerateImages = async () => {
-        setIsRegeneratingImages(true);
-        try {
-            const broken = await findCardsNeedingImages(cards, (done, total) => setRegenerationProgress({ current: done, total, word: tr('проверка', 'checking') }));
-            if (broken.length === 0) {
-                notifyInfo(tr('Все картинки уже в едином стиле и открываются.', 'All pictures are already in the same style and load fine.'));
-                return;
-            }
-            setImagesToFix(broken);
-            setShowImageRegenConfirm(true);
-        } finally {
-            setIsRegeneratingImages(false);
-            setRegenerationProgress({ current: 0, total: 0, word: '' });
-        }
-    };
-
-    const startRegenerateImages = async () => {
-        setShowImageRegenConfirm(false);
-        setIsRegeneratingImages(true);
-        try {
-            const fixed = await regenerateMissingImages(
-                imagesToFix,
-                (current, total, word) => setRegenerationProgress({ current, total, word }),
-                (cardId, imageUrl) => {
-                    setCards(prev => prev.map(c => (c.id === cardId ? { ...c, imageUrl } : c)));
-                }
-            );
-            notifySuccess(tr(`Картинки перерисованы: ${fixed} из ${imagesToFix.length}`, `Pictures redrawn: ${fixed} of ${imagesToFix.length}`));
-        } catch (error) {
-            console.error("Regeneration error:", error);
-            notifyError(describeAiError(error, tr('Ошибка при перерисовке картинок. Уже готовые сохранены — можно запустить ещё раз.', 'Redrawing failed. The finished pictures are saved — you can run it again.')));
-        } finally {
-            setIsRegeneratingImages(false);
-            setRegenerationProgress({ current: 0, total: 0, word: '' });
-        }
-    };
-
     return (
         <div className="flex-1 overflow-y-auto p-4 md:p-8 scrollbar-thin">
             <div className="max-w-7xl mx-auto">
@@ -469,16 +424,16 @@ const DashboardView: React.FC<DashboardProps> = ({
                     {/* Right Column: Cards Grid */}
                     <div className="lg:col-span-8">
                         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col h-[calc(100vh-140px)] md:h-auto md:min-h-[600px]">
-                            <div className="p-5 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center sticky top-0 bg-white dark:bg-slate-800 rounded-t-2xl z-10">
+                            <div className="p-5 border-b border-slate-100 dark:border-slate-700 flex flex-wrap justify-between items-center gap-3 sticky top-0 bg-white dark:bg-slate-800 rounded-t-2xl z-10">
                                 <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                                    <span>{tr('Мои слова (', 'My words (')}{filteredCards.length})</span>
+                                    <span className="whitespace-nowrap">{tr('Мои слова (', 'My words (')}{filteredCards.length})</span>
                                     {activeFolderId !== 'all' && <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-1 rounded">{activeFolderId === 'default' ? tr('Без категории', 'Uncategorised') : folders.find(f => f.id === activeFolderId)?.name}</span>}
                                 </h3>
-                                <div className="flex gap-2">
+                                <div className="flex shrink-0 items-center gap-2">
                                     {practiceableCount > 0 && (
                                         <button onClick={() => onPracticeCards(activeCards(filteredCards))}
                                             title={tr('Свободная тренировка: прогнать эти слова вне плана, расписание повторений не меняется', 'Free practice: go through these words outside the plan — your review schedule doesn\'t change')}
-                                            className="flex h-8 items-center gap-1 rounded-full bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700">
+                                            className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-600 px-3.5 text-xs font-bold text-white hover:bg-emerald-700">
                                             {tr('▶ Тренировать ·', '▶ Practise ·')} {practiceableCount}
                                         </button>
                                     )}
@@ -488,25 +443,6 @@ const DashboardView: React.FC<DashboardProps> = ({
                                         title={tr('Перемешать карточки', 'Shuffle cards')}
                                     >
                                         <ShuffleIcon className="w-4 h-4" />
-                                    </button>
-                                    {/* Regenerate missing images button */}
-                                    <button
-                                        onClick={handleRegenerateImages}
-                                        disabled={isRegeneratingImages}
-                                        className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-colors bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 hover:bg-purple-100 border border-purple-200 disabled:opacity-50"
-                                        title={tr('Перерисовать картинки в едином стиле: недостающие, неработающие и старые', 'Redraw pictures in one style: missing, broken and old ones')}
-                                    >
-                                        {isRegeneratingImages ? (
-                                            <>
-                                                <LoaderIcon className="w-3 h-3 animate-spin" />
-                                                <span>{regenerationProgress.current}/{regenerationProgress.total}</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <SparklesIcon className="w-3 h-3" />
-                                                <span>{tr('🖼️ Картинки', '🖼️ Pictures')}</span>
-                                            </>
-                                        )}
                                     </button>
                                     {activeFolderId === 'default' && (
                                         <button onClick={handleAutoSort} disabled={isSorting} className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-colors bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 border border-indigo-200">
@@ -637,20 +573,6 @@ const DashboardView: React.FC<DashboardProps> = ({
                 </div>
             )}
 
-            {showImageRegenConfirm && (
-                <div className="absolute inset-0 z-[85] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl">
-                        <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-2">{tr('Перерисовать картинки?', 'Redraw pictures?')}</h3>
-                        <p className="text-sm text-slate-500 mb-2">{tr('Картинки всех карточек будут в одном стиле — простая плоская иллюстрация, без надписей. Нужно перерисовать:', 'All cards will have pictures in one style — a simple flat illustration with no text. To redraw:')} <b>{imagesToFix.length}</b> {imagesToFix.length === 1 ? tr('карточка', 'card') : imagesToFix.length < 5 ? tr('карточки', 'cards') : tr('карточек', 'cards')} ({regenWords} {regenWords === 1 ? tr('слово', 'word') : regenWords < 5 ? tr('слова', 'words') : tr('слов', 'words')}).</p>
-                        <p className="text-xs text-slate-400 mb-1">{imagesToFix.slice(0, 8).map(c => c.originalTerm).join(', ')}{imagesToFix.length > 8 ? '…' : ''}</p>
-                        <p className="text-xs text-slate-400 mb-6">{tr('Слова, уже нарисованные в новом стиле, берутся из общей базы бесплатно. Остальные: не больше ≈ $', 'Words already drawn in the new style come free from the shared library. The rest: no more than ≈ $')}{(regenWords * 0.034).toFixed(2).replace('.', ',')} {tr('и ~', 'and ~')}{Math.max(1, Math.round(regenWords * 4 / 3 / 60))} {tr('мин. Не закрывайте приложение; если прервётся — запустите ещё раз, готовые картинки сохранятся.', 'min. Keep the app open; if it stops, just run it again — finished pictures are kept.')}</p>
-                        <div className="space-y-3">
-                            <button onClick={startRegenerateImages} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl">{tr('Перерисовать', 'Redraw')}</button>
-                            <button onClick={() => setShowImageRegenConfirm(false)} className="w-full py-3 bg-white border-2 border-slate-200 font-bold rounded-xl">{tr('Отмена', 'Cancel')}</button>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 };
