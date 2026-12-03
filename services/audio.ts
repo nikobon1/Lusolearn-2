@@ -142,7 +142,8 @@ export const loadAudio = async (text: string, source?: string): Promise<AudioBuf
             } else {
                 // 4. Generate via AI (Slowest)
                 console.log(`[Audio] 🤖 Generating AI Audio for: "${text.substring(0, 20)}..."`);
-                const generatedBase64 = await generateAudio(text);
+                const { text: spoken, pace } = splitPaceKey(text);
+                const generatedBase64 = await generateAudio(spoken, 'card', pace);
 
                 // Fire and forget: Save to global cache for future users
                 saveGlobalAudio(text, generatedBase64).then(url => {
@@ -193,11 +194,21 @@ export const playAudio = async (textOrSource: string, rate: number = 1.0) => {
         const ctx = getAudioContext();
         if (ctx.state === 'suspended') await ctx.resume();
 
-        const audioBuffer = await loadAudio(key, source);
+        // Slow speeds: the voice reads it slowly (natural); a stretched recording only if that fails
+        const pace = isDirectSource ? null : paceForRate(rate);
+        let audioBuffer: AudioBuffer;
+        let playRate = isDirectSource || !pace ? rate : 1;
+        try {
+            audioBuffer = await loadAudio(pace ? paceKey(key, pace) : key, pace ? undefined : source);
+        } catch (e) {
+            if (!pace) throw e;
+            audioBuffer = await loadAudio(key, source);
+            playRate = rate;
+        }
 
         const sourceNode = ctx.createBufferSource();
         sourceNode.buffer = audioBuffer;
-        sourceNode.playbackRate.value = rate;
+        sourceNode.playbackRate.value = playRate;
         sourceNode.connect(ctx.destination);
         sourceNode.start(0);
 
@@ -232,9 +243,27 @@ export const getOrGenerateAudio = async (text: string, cachedSource?: string): P
     return result;
 };
 
-export const generateAudio = async (text: string, mode: 'card' | 'story' = 'card'): Promise<string> => {
-    // Prepend language instruction for European Portuguese accent
-    const ptPTInstruction = "[Speak in European Portuguese (pt-PT), with a Lisbon accent. Do NOT use Brazilian Portuguese.] ";
+/** Slow playback is a real slower reading by the voice (natural sound), not a stretched recording. */
+export type SpeechPace = 'slow' | 'veryslow';
+const PACE_PREFIX: Record<SpeechPace, string> = { slow: 'slow: ', veryslow: 'very-slow: ' };
+const PACE_INSTRUCTION: Record<SpeechPace, string> = {
+    slow: ' Speak slowly and clearly, like a teacher dictating to a beginner, keeping a natural intonation.',
+    veryslow: ' Speak very slowly and clearly, like a teacher dictating to a beginner: articulate every syllable and make a short pause between words, keeping a natural voice.',
+};
+/** 1× / 0.9× → normal voice; ~0.75× → slow reading; ~0.5× → very slow reading. */
+export const paceForRate = (rate: number): SpeechPace | null => (rate >= 0.85 ? null : rate >= 0.65 ? 'slow' : 'veryslow');
+/** Cache key of a text read at a given pace (memory and shared audio base). */
+export const paceKey = (text: string, pace: SpeechPace | null) => (pace ? PACE_PREFIX[pace] + text : text);
+const splitPaceKey = (key: string): { text: string; pace?: SpeechPace } => {
+    for (const pace of Object.keys(PACE_PREFIX) as SpeechPace[]) {
+        if (key.startsWith(PACE_PREFIX[pace])) return { text: key.slice(PACE_PREFIX[pace].length), pace };
+    }
+    return { text: key };
+};
+
+export const generateAudio = async (text: string, mode: 'card' | 'story' = 'card', pace?: SpeechPace): Promise<string> => {
+    // Prepend language instruction for European Portuguese accent (and the pace for slow versions)
+    const ptPTInstruction = `[Speak in European Portuguese (pt-PT), with a Lisbon accent. Do NOT use Brazilian Portuguese.${pace ? PACE_INSTRUCTION[pace] : ''}] `;
     const textWithInstruction = ptPTInstruction + text;
 
     console.log(`[Gemini TTS] Generating audio for: "${text.substring(0, 30)}..."`);
@@ -281,12 +310,16 @@ export const stopAudio = () => {
 export const playAndWait = async (text: string, rate = 1.0): Promise<void> => {
     const ctx = getAudioContext();
     if (ctx.state === 'suspended') await ctx.resume();
-    const buffer = await loadAudio(text);
+    const pace = paceForRate(rate);
+    let buffer: AudioBuffer;
+    let playRate = pace ? 1 : rate;
+    try { buffer = await loadAudio(paceKey(text, pace)); }
+    catch (e) { if (!pace) throw e; buffer = await loadAudio(text); playRate = rate; }
     stopAudio();
     await new Promise<void>(resolve => {
         const node = ctx.createBufferSource();
         node.buffer = buffer;
-        node.playbackRate.value = rate;
+        node.playbackRate.value = playRate;
         node.connect(ctx.destination);
         node.onended = () => { if (currentNode === node) currentNode = null; resolve(); };
         currentNode = node;
