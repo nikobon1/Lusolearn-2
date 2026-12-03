@@ -284,9 +284,18 @@ export default function App() {
         else setOfflineMode(false);
     };
 
+    // Cards just made in «Создать»: offer to study them right away
+    const [justCreated, setJustCreated] = useState<Flashcard[]>([]);
     const onCardsCreated = async (newCards: Flashcard[]) => {
         await addCards(newCards);
+        setJustCreated(newCards);
         setView(ViewState.Dashboard);
+    };
+    const studyJustCreated = () => {
+        const ids = new Set(justCreated.map(c => c.id));
+        const fresh = cards.filter(c => ids.has(c.id));
+        setJustCreated([]);
+        handleStudyCards(fresh.length ? fresh : justCreated);
     };
 
     const isRealSession = !!session && session.user.email !== 'offline@demo.com';
@@ -377,6 +386,23 @@ export default function App() {
                 dueCount={dueCount}
                 onShowHelp={() => setShowOnboarding(true)}
             >
+                {view === ViewState.Dashboard && justCreated.length > 0 && (
+                    <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-40 mx-auto max-w-md rounded-2xl border border-emerald-200 bg-white p-4 shadow-2xl dark:border-emerald-800 dark:bg-slate-800 md:bottom-6 md:left-auto md:right-6 md:mx-0">
+                        <div className="flex items-start gap-3">
+                            <span className="text-2xl">✅</span>
+                            <div className="min-w-0 flex-1">
+                                <p className="font-bold text-slate-800 dark:text-white">{tr(`Добавлено карточек: ${justCreated.length}`, `Cards added: ${justCreated.length}`)}</p>
+                                <p className="truncate text-sm text-slate-500 dark:text-slate-400">{justCreated.map(c => c.originalTerm).join(', ')}</p>
+                            </div>
+                            <button onClick={() => setJustCreated([])} className="p-1 text-slate-400 hover:text-slate-600" aria-label={tr('Закрыть', 'Close')}>✕</button>
+                        </div>
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                            <button onClick={() => setJustCreated([])} className="rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">{tr('Позже', 'Later')}</button>
+                            <button onClick={studyJustCreated} className="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-700">{tr('Учить сейчас', 'Study now')}</button>
+                        </div>
+                        <p className="mt-2 text-center text-[11px] text-slate-400">{tr('«Позже» — слова первыми войдут в новые слова плана на сегодня', '“Later” — these words come first among the plan\'s new words')}</p>
+                    </div>
+                )}
                 {view === ViewState.Dashboard && (
                 <DashboardView
                     session={session} user={user} cards={cards} setCards={setCards} folders={folders} setFolders={setFolders}

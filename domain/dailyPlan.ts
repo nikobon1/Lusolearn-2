@@ -74,9 +74,16 @@ export const getDueReviews = (cards: Flashcard[], now = Date.now()): Flashcard[]
         });
 };
 
-/** New cards in the order they were added (frequency-path cards are added in frequency order). */
+/** Words from the frequency path or bulk-added phrase templates; everything else is the learner's own pick. */
+const BULK_TAGS = ['частотный', 'шаблон'];
+export const isOwnWord = (card: Flashcard) => !(card.tags || []).some(t => BULK_TAGS.includes(t));
+
+/**
+ * New cards: the learner's own words first (added via «Создать», stories, dialogues, videos — heard in real life),
+ * then frequency-path words; each group in the order it was added (frequency words are added in frequency order).
+ */
 export const getNewCards = (cards: Flashcard[]): Flashcard[] =>
-    cards.filter(isNewCard).sort((a, b) => a.createdAt - b.createdAt);
+    cards.filter(isNewCard).sort((a, b) => (Number(isOwnWord(b)) - Number(isOwnWord(a))) || a.createdAt - b.createdAt);
 
 export interface PlanSummary {
     reviewsDone: number;
