@@ -139,6 +139,44 @@ const AnswerBox: React.FC<{
     );
 };
 
+/** First check of a new word: which translation is right? One tap answers. */
+const ChoiceFront: React.FC<{ card: Flashcard; exercise: Extract<Exercise, { type: 'choice' }>; onReveal: (r?: AnswerResult) => void; onPlayWord: (e: React.MouseEvent) => void; isPlaying: boolean }> = ({ card, exercise, onReveal, onPlayWord, isPlaying }) => {
+    const [picked, setPicked] = useState<number | null>(null);
+    const pick = (i: number) => {
+        if (picked !== null) return;
+        setPicked(i);
+        const ok = i === exercise.answer;
+        if (ok) sounds.success(); else sounds.error();
+        window.setTimeout(() => onReveal({ verdict: ok ? 'correct' : 'wrong', given: exercise.options[i], expected: exercise.options[exercise.answer] }), ok ? 450 : 900);
+    };
+    return (
+        <div className="absolute inset-0 flex flex-col bg-white dark:bg-slate-800">
+            <CardImage card={card} compact />
+            <div className="flex flex-1 flex-col items-center justify-start overflow-y-auto p-6 text-center md:justify-center">
+                <ExerciseLabel>{tr('Что значит это слово?', 'What does this word mean?')}</ExerciseLabel>
+                <div className="mb-6 flex items-center gap-3">
+                    <h2 className="text-3xl font-bold text-slate-800 dark:text-white">{card.originalTerm}</h2>
+                    <button onClick={e => onPlayWord(e)} disabled={isPlaying} title={tr('Послушать', 'Listen')}
+                        className="rounded-full border border-slate-200 p-2 text-slate-500 hover:border-emerald-200 hover:text-emerald-600 dark:border-slate-600 dark:text-slate-300">
+                        {isPlaying ? <LoaderIcon className="h-5 w-5 animate-spin" /> : <VolumeIcon className="h-5 w-5" />}
+                    </button>
+                </div>
+                <div className="grid w-full max-w-sm gap-2">
+                    {exercise.options.map((o, i) => {
+                        const state = picked === null ? '' : i === exercise.answer ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200' : i === picked ? 'border-rose-400 bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-200' : 'opacity-50';
+                        return (
+                            <button key={i} onClick={() => pick(i)} disabled={picked !== null}
+                                className={`rounded-2xl border-2 border-slate-200 px-4 py-3 text-left font-semibold text-slate-700 transition-colors hover:border-emerald-300 dark:border-slate-600 dark:text-slate-200 ${state}`}>
+                                {o}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, isPlaying }) => {
     if (exercise.type === 'production') {
         return (
@@ -172,6 +210,10 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
                 </div>
             </div>
         );
+    }
+
+    if (exercise.type === 'choice') {
+        return <ChoiceFront card={card} exercise={exercise} onReveal={onReveal} onPlayWord={onPlayWord} isPlaying={isPlaying} />;
     }
 
     // Recognition: Portuguese word, translation hidden

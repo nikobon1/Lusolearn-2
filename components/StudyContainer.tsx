@@ -3,7 +3,7 @@ import { Flashcard } from '../types';
 import { TrophyIcon, HomeIcon, CheckCircleIcon } from './Icons';
 import FlashcardView from './FlashcardView';
 import { updateFlashcardSrs } from '../services/repositories/flashcardsRepository';
-import { CefrLevel, chooseExercise } from '../domain/reviewExercise';
+import { CefrLevel, Exercise, buildChoice, chooseExercise } from '../domain/reviewExercise';
 import { ReviewOutcome, ReviewRating, getReviewOutcome } from '../domain/srs';
 import { PORTION_SIZE, isNewCard, uniqueByTerm } from '../domain/dailyPlan';
 import { normalizeTerm } from '../shared/wordKeys';
@@ -26,6 +26,8 @@ interface StudyContainerProps {
     practice?: boolean;
     /** Opened from the card list: show the card itself (word, picture → flip), not an exercise */
     showCardFirst?: boolean;
+    /** All the learner's cards — wrong options for the first check of a new word */
+    distractorPool?: Flashcard[];
     userId?: string;
 }
 
@@ -36,7 +38,12 @@ const MAX_RELEARN_ATTEMPTS = 2;
 interface QueueItem {
     card: Flashcard;
     attempt: number;
+    /** New word: first a card to get to know it, a few cards later a pick-the-translation check */
+    stage?: 'intro' | 'quiz';
 }
+
+/** The check of a new word comes after this many other cards. */
+const INTRO_GAP = 2;
 
 const pluralCards = (n: number) => {
     if (lang === 'en') return n === 1 ? 'card' : 'cards';
@@ -48,9 +55,10 @@ const pluralCards = (n: number) => {
 };
 
 const StudyContainer: React.FC<StudyContainerProps> = ({
-    cards, onComplete, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false
+    cards, onComplete, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = []
 }) => {
-    const [queue, setQueue] = useState<QueueItem[]>(() => cards.map(card => ({ card, attempt: 0 })));
+    const toItem = (card: Flashcard): QueueItem => ({ card, attempt: 0, stage: !practice && !showCardFirst && isNewCard(card) ? 'intro' : undefined });
+    const [queue, setQueue] = useState<QueueItem[]>(() => cards.map(toItem));
     const [currentIndex, setCurrentIndex] = useState(0);
     const [phase, setPhase] = useState<'card' | 'checkpoint' | 'finished'>('card');
     const [rated, setRated] = useState(0);
@@ -60,10 +68,22 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
     const [practiceResults, setPracticeResults] = useState<Map<string, boolean>>(new Map());
 
     const current = queue[currentIndex];
-    const exercise = useMemo(
-        () => current && !showCardFirst ? chooseExercise(current.card, current.attempt, Date.now(), level) : { type: 'recognition' as const },
-        [current, level, showCardFirst]
-    );
+    const exercise: Exercise = useMemo(() => {
+        if (!current || showCardFirst) return { type: 'recognition' };
+        if (current.stage === 'intro') return { type: 'intro' };
+        if (current.stage === 'quiz') return buildChoice(current.card, [...distractorPool, ...queue.map(q => q.card)]) ?? { type: 'recognition' };
+        return chooseExercise(current.card, current.attempt, Date.now(), level);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [current, level, showCardFirst]);
+
+    /** After the intro card: «Уже знаю» schedules the word as easy; «Запомнил» brings a quick check a few cards later. */
+    const handleIntro = (known: boolean) => {
+        if (known) return handleResult('easy');
+        const insertAt = currentIndex + 1 + Math.min(INTRO_GAP, queue.length - currentIndex - 1);
+        const next = [...queue.slice(0, insertAt), { card: current.card, attempt: 0, stage: 'quiz' as const }, ...queue.slice(insertAt)];
+        setQueue(next);
+        setCurrentIndex(i => i + 1);
+    };
 
     const seenIds = (q: QueueItem[]) => new Set(q.map(item => item.card.id));
 
@@ -131,7 +151,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
             // skip duplicates of words already in this session (same word added twice to the deck)
             const sessionTerms = new Set<string>(nextQueue.map(item => normalizeTerm(item.card.originalTerm)));
             const more = uniqueByTerm(getMoreCards?.(seenIds(nextQueue)) ?? [], sessionTerms);
-            nextQueue = [...nextQueue, ...more.map(card => ({ card, attempt: 0 }))];
+            nextQueue = [...nextQueue, ...more.map(toItem)];
         }
         setQueue(nextQueue);
 
@@ -149,7 +169,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
     const startExtra = () => {
         const extra = getExtraCards?.(seenIds(queue)) ?? [];
         if (extra.length === 0) return;
-        setQueue(q => [...q, ...extra.map(card => ({ card, attempt: 0 }))]);
+        setQueue(q => [...q, ...extra.map(toItem)]);
         setCurrentIndex(queue.length);
         setPhase('card');
     };
@@ -264,10 +284,11 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
             </div>
             <div className="min-h-0 flex-1">
                 <FlashcardView
-                    key={`${current.card.id}-${current.attempt}`}
+                    key={`${current.card.id}-${current.attempt}-${current.stage || ''}`}
                     card={current.card}
                     exercise={exercise}
                     onResult={handleResult}
+                    onIntro={handleIntro}
                     onBack={onComplete}
                     onUpdate={onUpdateCard}
                 />

@@ -46,12 +46,15 @@ interface Props {
     card: Flashcard;
     exercise: Exercise;
     onResult: (rating: 'again' | 'hard' | 'good' | 'easy') => void;
+    /** First meeting with a new word: true = «Уже знаю», false = «Запомнил, дальше» */
+    onIntro?: (known: boolean) => void;
     onBack: () => void;
     onUpdate: (card: Flashcard) => void;
 }
 
-const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUpdate }) => {
-    const [isFlipped, setIsFlipped] = useState(false);
+const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onBack, onUpdate }) => {
+    const isIntro = exercise.type === 'intro';
+    const [isFlipped, setIsFlipped] = useState(isIntro);
     const [imageFailed, setImageFailed] = useState(false);
     /**
      * Flip animation: the card turns edge-on (out), the side is swapped,
@@ -140,7 +143,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
 
     // Reset state when card changes
     useEffect(() => {
-        setIsFlipped(false);
+        setIsFlipped(exercise.type === 'intro');
         setImageFailed(false);
         setAnswerResult(null);
         setSelectedPattern(null);
@@ -199,6 +202,14 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
             setPlayingTarget(null);
         }
     };
+
+    // New word: say it once when the intro card opens
+    useEffect(() => {
+        if (!isIntro) return;
+        const t = window.setTimeout(() => { processAudioPlayback('main', card.originalTerm, card.audioBase64).catch(() => undefined); }, 350);
+        return () => window.clearTimeout(t);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [card.id, isIntro]);
 
     const handleMainAudio = async (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -317,8 +328,13 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                 {/* BACK SIDE (Details) */}
                 {isFlipped && (
                     <div className="absolute inset-0 bg-white dark:bg-slate-800 flex flex-col animate-in fade-in duration-300">
+                        {isIntro && (
+                            <div className="absolute left-6 top-[4.4rem] z-10 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                                ✨ {tr('Новое слово', 'New word')}
+                            </div>
+                        )}
                         {/* Header Area with Padding Top */}
-                        <div className={`pt-20 px-6 pb-4 border-b border-slate-100 dark:border-slate-700 flex items-start justify-between bg-slate-50/50 dark:bg-slate-800/50 ${exercise.type === 'recognition' ? 'cursor-pointer' : ''}`} onClick={() => { if (exercise.type === 'recognition') flipTo(false); }}>
+                        <div className={`${isIntro ? 'pt-[6.25rem]' : 'pt-20'} px-6 pb-4 border-b border-slate-100 dark:border-slate-700 flex items-start justify-between bg-slate-50/50 dark:bg-slate-800/50 ${exercise.type === 'recognition' ? 'cursor-pointer' : ''}`} onClick={() => { if (exercise.type === 'recognition') flipTo(false); }}>
                             <div>
                                 <h2 className="text-2xl font-bold text-slate-800 dark:text-white leading-tight">
                                     {card.originalTerm}
@@ -498,6 +514,20 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                         </div>
 
                         {/* ACTION BUTTONS (Only on Back) */}
+                        {isIntro && onIntro ? (
+                        <div className="absolute bottom-0 left-0 w-full p-4 bg-white/95 dark:bg-slate-800/95 backdrop-blur border-t border-slate-100 dark:border-slate-700 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+                            <p className="mb-2 text-center text-xs text-slate-400">{tr('Посмотрите, послушайте и запомните — через пару карточек проверим.', 'Look, listen and remember — we\'ll check in a couple of cards.')}</p>
+                            <div className="grid grid-cols-2 gap-3">
+                                <button onClick={() => onIntro(true)} title={tr('Слово уже знакомо — сразу в повторение с большим интервалом', 'You already know it — straight to reviews with a long interval')}
+                                    className="py-3.5 font-bold rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200">
+                                    {tr('Уже знаю', 'I know it')}
+                                </button>
+                                <button onClick={() => onIntro(false)} className="py-3.5 font-bold rounded-2xl bg-emerald-600 text-white transition-colors hover:bg-emerald-700">
+                                    {tr('Запомнил →', 'Got it →')}
+                                </button>
+                            </div>
+                        </div>
+                        ) : (
                         <div className="absolute bottom-0 left-0 w-full p-4 bg-white/95 dark:bg-slate-800/95 backdrop-blur border-t border-slate-100 dark:border-slate-700 grid grid-cols-2 gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
                             {RATING_BUTTONS.map(({ rating, label, base, ring }) => (
                                 <button
@@ -509,6 +539,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onBack, onUp
                                 </button>
                             ))}
                         </div>
+                        )}
                     </div>
                 )}
             </div>
