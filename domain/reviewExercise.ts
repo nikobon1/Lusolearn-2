@@ -8,6 +8,10 @@ import { Flashcard } from '../types';
  *   interval >= 3 d -> production (RU -> PT, type or say) alternating with cloze
  */
 export type Exercise =
+    /** First meeting with a new word: everything shown, nothing asked */
+    | { type: 'intro' }
+    /** First check of a new word in the same session: pick its translation out of a few */
+    | { type: 'choice'; options: string[]; answer: number }
     | { type: 'recognition' }
     | { type: 'production' }
     | {
@@ -236,4 +240,26 @@ export const chooseExercise = (card: Flashcard, attempt = 0, now = Date.now(), m
     // Mature card: alternate production and cloze
     if (easiest.length && seed % 2 === 1) return easiest[seed % easiest.length];
     return { type: 'production' };
+};
+
+
+const sameMeaning = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * «What does o mercado mean?» — the card's translation plus up to 3 translations of other cards.
+ * Null when the deck has no other words to choose from.
+ */
+export const buildChoice = (card: Flashcard, pool: Flashcard[], random: () => number = Math.random): Exercise | null => {
+    const seen = new Set<string>([card.translation.trim().toLowerCase()]);
+    const candidates: string[] = [];
+    for (const c of [...pool].sort(() => random() - 0.5)) {
+        const t = (c.translation || '').trim();
+        if (!t || c.id === card.id || c.originalTerm === card.originalTerm || seen.has(t.toLowerCase()) || sameMeaning(t, card.translation)) continue;
+        seen.add(t.toLowerCase());
+        candidates.push(t);
+        if (candidates.length === 3) break;
+    }
+    if (candidates.length === 0) return null;
+    const options = [...candidates, card.translation.trim()].sort(() => random() - 0.5);
+    return { type: 'choice', options, answer: options.indexOf(card.translation.trim()) };
 };

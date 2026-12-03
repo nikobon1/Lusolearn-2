@@ -432,6 +432,7 @@ export default function App() {
                             level={plan.settings.level}
                             practice={practiceMode}
                             showCardFirst={singleCardView}
+                            distractorPool={cards}
                             userId={session?.user.id}
                         />
                     </Suspense>
