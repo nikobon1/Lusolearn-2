@@ -22,6 +22,8 @@ interface Props {
     onStudyCards: (cards: Flashcard[]) => void;
     /** Opened from «С чего начнём?» with a topic */
     initialFocus?: BatchFocus;
+    /** Starts today's plan (reviews + new words) */
+    onStartPlan?: () => void;
 }
 
 type Tab = 'today' | 'dictionary';
@@ -77,7 +79,7 @@ const matchesPos = (p: PartOfSpeech, filter: PosFilter) => {
     return p === filter;
 };
 
-const FrequencyPathView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFolder, onStudyCards, initialFocus }) => {
+const FrequencyPathView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFolder, onStudyCards, initialFocus, onStartPlan }) => {
     const [dictionary, setDictionary] = useState<FrequencyEntry[] | null>(null);
     const [loadError, setLoadError] = useState(false);
     const [tab, setTab] = useState<Tab>('today');
@@ -332,8 +334,14 @@ const FrequencyPathView: React.FC<Props> = ({ cards, userId, onCardsCreated, ens
                             </p>
 
                             {goalReached && batch.length > 0 && (
-                                <div className="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-                                    {tr('🎉 Цель на сегодня выполнена. Можно повторить карточки — или взять ещё порцию.', '🎉 Today\'s goal is done. You can review your cards — or take another batch.')}</div>
+                                <div className="mb-3 space-y-2 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+                                    <p>{tr('🎉 Цель на сегодня выполнена. Можно повторить карточки — или взять ещё порцию.', '🎉 Today\'s goal is done. You can review your cards — or take another batch.')}</p>
+                                    {onStartPlan && (
+                                        <button onClick={onStartPlan} className="w-full rounded-lg bg-amber-600 py-2.5 text-sm font-bold text-white hover:bg-amber-700">
+                                            {tr('Повторить карточки →', 'Review cards →')}
+                                        </button>
+                                    )}
+                                </div>
                             )}
 
                             {batch.length === 0 ? (

@@ -391,3 +391,35 @@ export const checkSentenceDetailed = (given: string, expected: string, templateP
     if (whole === 'wrong' && partial.some(p => compare(given, p) !== 'wrong')) return { verdict: 'almost', bySlot: false };
     return { verdict: whole, bySlot: false };
 };
+
+const LETTER = /\p{L}/u;
+
+/** «mesa» → «m**a»: keeps 1–3 letters (short words stay whole), punctuation untouched. */
+export const maskWord = (word: string): string => {
+    const idx = [...word].map((ch, i) => (LETTER.test(ch) ? i : -1)).filter(i => i >= 0);
+    const n = idx.length;
+    if (n <= 3) return word;
+    const keep = new Set<number>([idx[0]]);
+    if (n >= 4) keep.add(idx[n - 1]);
+    if (n >= 8) keep.add(idx[Math.floor(n / 2)]);
+    return [...word].map((ch, i) => (LETTER.test(ch) && !keep.has(i) ? '*' : ch)).join('');
+};
+
+/**
+ * Hint for the phrase drill: the whole sentence with the template's frame open
+ * and the words that fill «…» partly hidden («Queria uma m**a p**a d**s, se faz favor.»).
+ */
+export const phraseHint = (templatePt: string, examplePt: string): string => {
+    const words = examplePt.split(/\s+/).filter(Boolean);
+    const countWords = (s: string) => s.split(/\s+/).filter(w => LETTER.test(w)).length;
+    const parts = templatePt.split('…');
+    if (parts.length === 2) {
+        const pre = countWords(parts[0]);
+        const post = countWords(parts[1]);
+        if (pre + post < words.length) {
+            return words.map((w, i) => (i >= pre && i < words.length - post ? maskWord(w) : w)).join(' ');
+        }
+    }
+    // No clear frame: first word open, the rest partly hidden
+    return words.map((w, i) => (i === 0 ? w : maskWord(w))).join(' ');
+};

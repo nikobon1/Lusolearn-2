@@ -464,6 +464,7 @@ export default function App() {
                         onCardsCreated={addCards}
                         ensureFolder={ensureFrequencyFolder}
                         onStudyCards={handleStudyCards}
+                        onStartPlan={startPlanSession}
                     />
                 </Suspense>
             )}

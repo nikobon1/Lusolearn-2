@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Difficulty, Flashcard } from '../types';
 import {
-    PhraseDrillItem, PhraseStats, PhraseTemplate, PhraseVerdict as Verdict, SITUATIONS, Situation, SituationInfo, TEMPLATES, buildPhraseDrill, checkSentenceDetailed, templatesBySituation,
+    PhraseDrillItem, PhraseStats, PhraseTemplate, PhraseVerdict as Verdict, SITUATIONS, Situation, SituationInfo, TEMPLATES, buildPhraseDrill, checkSentenceDetailed, phraseHint, templatesBySituation,
 } from '../domain/phraseTemplates';
 import { loadAudio, playAudio } from '../services/geminiService';
 import { generatePhraseTemplates } from '../services/phrases';
@@ -350,7 +350,7 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                                 <input ref={inputRef} value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') check(); }}
                                     placeholder={tr('Фраза по-португальски', 'Phrase in Portuguese')} autoComplete="off" autoCorrect="off" spellCheck={false} lang="pt-PT"
                                     className="w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 text-lg text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" />
-                                {showHint && <p className="text-sm text-slate-500">{tr('Начало:', 'Beginning:')} <span className="font-serif font-bold">{current.example.pt.split(' ').slice(0, Math.ceil(current.example.pt.split(' ').length / 2)).join(' ')} …</span></p>}
+                                {showHint && <p className="text-sm text-slate-500">{tr('Подсказка:', 'Hint:')} <span className="font-serif text-base font-bold tracking-wide text-slate-700 dark:text-slate-200">{phraseHint(t.pt, current.example.pt)}</span></p>}
                                 <div className="grid grid-cols-3 gap-2">
                                     <button onClick={() => check(true)} className="rounded-2xl bg-slate-100 py-3 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">{tr('Не знаю', 'I don\'t know')}</button>
                                     <button onClick={() => setShowHint(true)} disabled={showHint} className="rounded-2xl bg-amber-50 py-3 text-sm font-bold text-amber-700 hover:bg-amber-100 disabled:opacity-40 dark:bg-amber-900/20 dark:text-amber-300">{tr('Подсказка', 'Hint')}</button>
