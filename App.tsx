@@ -172,8 +172,12 @@ export default function App() {
     // A card tapped in the list opens as a card (word and picture, tap to flip), not as an exercise
     const [singleCardView, setSingleCardView] = useState(false);
 
-    const openStudy = (queue: Flashcard[], practice = false) => {
+    // Focused session (a chosen set, e.g. words of one video lesson): it doesn't continue into today's plan
+    const [focusedSession, setFocusedSession] = useState(false);
+
+    const openStudy = (queue: Flashcard[], practice = false, focused = false) => {
         setPracticeMode(practice);
+        setFocusedSession(focused);
         setSingleCardView(false);
         setStudyQueue(queue);
         setStudySessionKey(k => k + 1);
@@ -319,7 +323,7 @@ export default function App() {
     const handleStudyCards = (toStudy: Flashcard[]) => {
         toStudy = activeCards(toStudy);
         if (toStudy.length === 0) return;
-        openStudy(toStudy);
+        openStudy(toStudy, false, true);
     };
 
     const remainingToday = (kind: 'phrase' | 'conjugation', perDay: number) =>
@@ -413,6 +417,7 @@ export default function App() {
                     reviewRecords={reviewHistory.records} practiceEntries={practiceLog.entries}
                     onShowCards={(title, list) => setListModalConfig({ title, filter: 'learned', cardIds: list.map(c => c.id) })}
                     onPracticeCards={(list) => { if (list.length) openStudy(list, true); }}
+                    onStudyCards={handleStudyCards}
                     studySeconds={studySeconds}
                 />
             )}
@@ -427,8 +432,8 @@ export default function App() {
                             onUpdateCard={(updated) => setCards(prev => prev.map(c => c.id === updated.id ? updated : c))}
                             onProgress={recordReviewProgress}
                             onReviewed={(event) => { plan.recordReview(event); reviewHistory.add(event); }}
-                            getMoreCards={plan.getQueue}
-                            getExtraCards={plan.getExtraQueue}
+                            getMoreCards={focusedSession ? undefined : plan.getQueue}
+                            getExtraCards={focusedSession ? undefined : plan.getExtraQueue}
                             level={plan.settings.level}
                             practice={practiceMode}
                             showCardFirst={singleCardView}
