@@ -57,7 +57,7 @@ const pluralCards = (n: number) => {
 const StudyContainer: React.FC<StudyContainerProps> = ({
     cards, onComplete, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = []
 }) => {
-    const toItem = (card: Flashcard): QueueItem => ({ card, attempt: 0, stage: !practice && !showCardFirst && isNewCard(card) ? 'intro' : undefined });
+    const toItem = (card: Flashcard): QueueItem => ({ card, attempt: 0, stage: !showCardFirst && isNewCard(card) ? 'intro' : undefined });
     const [queue, setQueue] = useState<QueueItem[]>(() => cards.map(toItem));
     const [currentIndex, setCurrentIndex] = useState(0);
     const [phase, setPhase] = useState<'card' | 'checkpoint' | 'finished'>('card');

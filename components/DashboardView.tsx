@@ -51,6 +51,8 @@ interface DashboardProps {
     practiceEntries: PracticeEntry[];
     onShowCards: (title: string, cards: Flashcard[]) => void;
     onPracticeCards: (cards: Flashcard[]) => void;
+    /** Real study (intro → quiz → schedule) of a chosen set */
+    onStudyCards: (cards: Flashcard[]) => void;
     studySeconds: Record<string, number>;
     theme: 'light' | 'dark';
     toggleTheme: () => void;
@@ -62,7 +64,7 @@ type StudyModeId = 'practice' | 'conjugation' | 'phrases' | 'dialogue' | 'story'
 const DashboardView: React.FC<DashboardProps> = ({
     session, user, cards, setCards, folders, setFolders,
     setView, onStartStudy, onShowStudyConfig, onOpenList, onStudySingleCard,
-    planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartChoice, reviewRecords, practiceEntries, onShowCards, onPracticeCards, studySeconds,
+    planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartChoice, reviewRecords, practiceEntries, onShowCards, onPracticeCards, onStudyCards, studySeconds,
     theme, toggleTheme
 }) => {
     // Local State for Dashboard UI
@@ -179,6 +181,8 @@ const DashboardView: React.FC<DashboardProps> = ({
     const visibleCards = filteredCards.slice(0, visibleCount);
     const hasMoreCards = visibleCount < filteredCards.length;
     const practiceableCount = useMemo(() => activeCards(filteredCards).length, [filteredCards]);
+    // New words of the current folder / filter, oldest first — «Учить новые» studies them for real
+    const newInScope = useMemo(() => activeCards(filteredCards).filter(c => c.interval === 0).sort((a, b) => a.createdAt - b.createdAt), [filteredCards]);
 
     // Folder Handlers
     const handleCreateFolder = async () => {
@@ -428,7 +432,14 @@ const DashboardView: React.FC<DashboardProps> = ({
                                     <span>{tr('Мои слова (', 'My words (')}{filteredCards.length})</span>
                                     {activeFolderId !== 'all' && <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-1 rounded">{activeFolderId === 'default' ? tr('Без категории', 'Uncategorised') : folders.find(f => f.id === activeFolderId)?.name}</span>}
                                 </h3>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap gap-2">
+                                    {newInScope.length > 0 && (
+                                        <button onClick={() => onStudyCards(newInScope)}
+                                            title={tr('Выучить новые слова из этого списка: знакомство, проверка и расписание повторений', 'Learn the new words in this list: intro, a quick check and a review schedule')}
+                                            className="flex h-8 items-center gap-1 whitespace-nowrap rounded-full bg-amber-500 px-3 text-xs font-bold text-white hover:bg-amber-600">
+                                            {tr('✨ Учить новые ·', '✨ Learn new ·')} {newInScope.length}
+                                        </button>
+                                    )}
                                     {practiceableCount > 0 && (
                                         <button onClick={() => onPracticeCards(activeCards(filteredCards))}
                                             title={tr('Свободная тренировка: прогнать эти слова вне плана, расписание повторений не меняется', 'Free practice: go through these words outside the plan — your review schedule doesn\'t change')}
