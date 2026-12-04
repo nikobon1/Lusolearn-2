@@ -35,6 +35,7 @@ import { FREQUENCY_FOLDER_NAME } from './domain/frequencyDictionary';
 
 import { tr } from './lib/i18n';
 import { useUiLanguage } from './hooks/useUiLanguage';
+import { useBackHandler } from './lib/backStack';
 const StudyContainer = lazy(() => import('./components/StudyContainer'));
 const Creator = lazy(() => import('./components/Creator'));
 const StoryView = lazy(() => import('./components/StoryView'));
@@ -82,6 +83,8 @@ export default function App() {
     useEffect(() => {
         try { sessionStorage.setItem('luso_view', view); } catch { /* storage unavailable */ }
     }, [view]);
+    // Android back gesture: from any section back to its parent (a story → the story list, anything else → Home)
+    useBackHandler(view === ViewState.Dashboard ? null : view, () => setView(v => (v === ViewState.Story ? ViewState.StoryList : ViewState.Dashboard)));
 
     const {
         user, cards, setCards, folders, setFolders, savedStories, setSavedStories,
@@ -94,6 +97,8 @@ export default function App() {
         studyQueue, setStudyQueue, showStudyConfig, setShowStudyConfig, listModalConfig, setListModalConfig,
         handleStartStudy: startFilteredStudy, handleStudySingleCard: studySingleCardRaw
     } = useStudyState(cards, setView);
+    useBackHandler(listModalConfig ? 'list' : null, () => setListModalConfig(null));
+    useBackHandler(showStudyConfig ? 'practice-config' : null, () => setShowStudyConfig(false));
 
     // Paused cards (rare words set aside) never enter the plan or practice
     const studyableCards = useMemo(() => activeCards(cards), [cards]);
@@ -224,6 +229,7 @@ export default function App() {
     const {
         viewingStory, setViewingStory, showStoryConfig, setShowStoryConfig, storyGenIndex,
     } = useStoryState(cards, setView, saveStoryToDb);
+    useBackHandler(showStoryConfig ? 'story-config' : null, () => setShowStoryConfig(false));
 
     // Graded stories: words to consolidate, mostly known vocabulary, series memory
     const frequencyProgress = useFrequencyProgress(session?.user.id);

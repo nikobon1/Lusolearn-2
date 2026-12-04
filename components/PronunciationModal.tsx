@@ -5,6 +5,7 @@ import { useSpeechRecording } from '../hooks/useSpeechRecording';
 import VoiceMeter from './VoiceMeter';
 import { sounds } from '../lib/sounds';
 import { tr } from '../lib/i18n';
+import { useBackHandler } from '../lib/backStack';
 
 export interface PronunciationItem {
     text: string;
@@ -41,6 +42,7 @@ const PronunciationModal: React.FC<Props> = ({ items, start = 0, onClose, positi
     }, [speech.result]);
 
     const close = () => { speech.reset(); onClose(); };
+    useBackHandler('pronunciation', close);
     const goTo = (i: number) => { speech.reset(); setIndex(i); };
     const listen = async () => {
         if (listening) return;

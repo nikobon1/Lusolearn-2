@@ -11,6 +11,7 @@ import { PlayIcon } from './Icons';
 import LanguageSwitch from './LanguageSwitch';
 
 import { tr } from '../lib/i18n';
+import { useBackHandler } from '../lib/backStack';
 interface LayoutProps {
     children: React.ReactNode;
     view: ViewState;
@@ -30,6 +31,7 @@ const Layout: React.FC<LayoutProps> = ({
     children, view, setView, user, theme, toggleTheme, onLogout, onOpenStudy, dueCount, onShowHelp, routeSteps
 }) => {
     const [showMobileMenu, setShowMobileMenu] = useState(false);
+    useBackHandler(showMobileMenu ? 'menu' : null, () => setShowMobileMenu(false));
     const { canPrompt, iosHint, install } = useInstallPrompt();
     const [showIosHint, setShowIosHint] = useState(false);
     const handleInstall = () => {
