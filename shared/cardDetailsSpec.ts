@@ -48,6 +48,8 @@ export const buildCardDetailsRequest = (word: string, meaning?: string, explanat
             },
             examples: {
                 type: 'array',
+                minItems: 2,
+                maxItems: 2,
                 items: {
                     type: 'object',
                     properties: {
@@ -80,7 +82,7 @@ export const buildCardDetailsRequest = (word: string, meaning?: string, explanat
 
     Requirements:
     1. Definition in simple PT.
-    2. 4 Examples (A1-B2).
+    2. Exactly 2 examples: one simple A1 sentence (level "A1") and one richer, natural B1 sentence (level "B1"). Both use the word in the same meaning.
     3. Visual prompt: in English, one short sentence describing WHAT to draw for this word: one concrete object or one simple action with a clear main subject.
        Describe only the content, not the art style (the style is added separately).
        Example for "o pão": "a loaf of bread on a cutting board"; for "sentar-se": "a man in the middle of sitting down on a chair".
