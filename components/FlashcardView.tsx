@@ -215,6 +215,9 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
     const videoExamples = useMemo(() => card.examples.filter(ex => ex.source), [card.examples]);
     const [showFullVideo, setShowFullVideo] = useState(false);
 
+    // Level tabs only for the levels this card has (new cards: A1 + B1, older ones: A1–B2)
+    const availableLevels = useMemo(() => (['A1', 'A2', 'B1', 'B2'] as const).filter(l => levelExamples.some(ex => ex.level === l)), [levelExamples]);
+
     const currentExample = useMemo(() => {
         return levelExamples.find(ex => ex.level === activeLevel) || levelExamples[0];
     }, [levelExamples, activeLevel]);
@@ -429,8 +432,8 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
                             <div>
                                 <div className="flex justify-between items-end mb-3">
                                     <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{tr('Пример контекста', 'Example in context')}</h4>
-                                    <div className="flex bg-slate-100 dark:bg-slate-700 p-0.5 rounded-lg">
-                                        {(['A1', 'A2', 'B1', 'B2'] as const).map(lvl => (
+                                    {availableLevels.length > 1 && <div className="flex bg-slate-100 dark:bg-slate-700 p-0.5 rounded-lg">
+                                        {availableLevels.map(lvl => (
                                             <button
                                                 key={lvl}
                                                 onClick={(e) => { e.stopPropagation(); setActiveLevel(lvl); }}
@@ -439,7 +442,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
                                                 {lvl}
                                             </button>
                                         ))}
-                                    </div>
+                                    </div>}
                                 </div>
 
                                 {currentExample ? (
