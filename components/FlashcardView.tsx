@@ -4,11 +4,9 @@ const FLIP_HALF_MS = 140;
 import { Flashcard, Example, Pattern } from '../types';
 import { VolumeIcon, BookIcon, XIcon, HomeIcon, GridIcon, LoaderIcon, MicIcon } from './Icons';
 import { playAudio, loadAudio, getOrGenerateAudio, preloadAudio, translateExplanationToRussian } from '../services/geminiService';
-import { useSpeechRecording } from '../hooks/useSpeechRecording';
-import VoiceMeter from './VoiceMeter';
+import PronunciationModal from './PronunciationModal';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../domain/frequencyDictionary';
-import { sounds } from '../lib/sounds';
 import { Exercise } from '../domain/reviewExercise';
 import ReviewFront, { AnswerResult } from './ReviewFront';
 import { describeAiError } from '../services/client';
@@ -117,17 +115,9 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
     // Pronunciation Practice State
     const [showPronunciationMode, setShowPronunciationMode] = useState(false);
     const [pronunciationTarget, setPronunciationTarget] = useState<'word' | 'sentence'>('word');
-    const speech = useSpeechRecording();
     const ranks = useFrequencyRanks();
     const frequencyRank = ranks?.get(normalizeTerm(card.originalTerm)) ?? null;
 
-    // Sound for the pronunciation result
-    useEffect(() => {
-        if (!speech.result) return;
-        if (speech.result.isCorrect) sounds.success();
-        else if (speech.result.score >= 45) sounds.almost();
-        else sounds.error();
-    }, [speech.result]);
 
     // Preload audio on mount - AGGRESSIVE PRELOADING
     useEffect(() => {
@@ -153,7 +143,6 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
         setShowConjugation(false);
         setPlayingTarget(null);
         setShowPronunciationMode(false);
-        speech.reset();
     }, [card.id]);
 
     useEffect(() => {
@@ -603,143 +592,13 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
 
             {/* Pronunciation Practice Modal */}
             {showPronunciationMode && (
-                <div
-                    className="absolute inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
-                    onClick={(e) => { e.stopPropagation(); setShowPronunciationMode(false); speech.reset(); }}
-                >
-                    <div
-                        className="bg-white dark:bg-slate-800 w-full max-w-md p-6 rounded-3xl shadow-2xl animate-in zoom-in-95 duration-300 border border-slate-100 dark:border-slate-700"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Header */}
-                        <div className="flex justify-between items-center mb-6">
-                            <div className="flex items-center gap-2">
-                                <MicIcon className="w-6 h-6 text-violet-600 dark:text-violet-400" />
-                                <h3 className="text-lg font-bold text-slate-800 dark:text-white">{tr('Практика произношения', 'Pronunciation practice')}</h3>
-                            </div>
-                            <button
-                                onClick={() => { setShowPronunciationMode(false); speech.reset(); }}
-                                className="p-2 bg-slate-100 dark:bg-slate-700 rounded-full hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-500 dark:text-slate-400"
-                            >
-                                <XIcon className="w-5 h-5" />
-                            </button>
-                        </div>
-
-                        {/* Target Text */}
-                        <div className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-2xl mb-6 text-center">
-                            <p className="text-xs text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-wide">{tr('Произнесите:', 'Say:')}</p>
-                            <p className="text-2xl font-bold text-slate-800 dark:text-white">
-                                {pronunciationTarget === 'word' ? card.originalTerm : currentExample?.sentence}
-                            </p>
-                            {pronunciationTarget === 'word' && (
-                                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{card.translation}</p>
-                            )}
-                        </div>
-
-                        {/* Recording Controls */}
-                        <div className="flex flex-col items-center gap-4">
-                            {!speech.result && !speech.error && (
-                                <button
-                                    onClick={async () => {
-                                        if (speech.isRecording) {
-                                            const targetText = pronunciationTarget === 'word' ? card.originalTerm : (currentExample?.sentence || '');
-                                            await speech.stopAndEvaluate(targetText);
-                                        } else {
-                                            await speech.startRecording({ autoStopText: pronunciationTarget === 'word' ? card.originalTerm : (currentExample?.sentence || '') });
-                                        }
-                                    }}
-                                    disabled={speech.isProcessing}
-                                    className={`w-24 h-24 rounded-full flex items-center justify-center transition-all shadow-lg ${speech.isRecording
-                                        ? 'bg-rose-500 hover:bg-rose-600 animate-pulse'
-                                        : speech.isProcessing
-                                            ? 'bg-slate-300 dark:bg-slate-600 cursor-wait'
-                                            : 'bg-violet-600 hover:bg-violet-700'
-                                        }`}
-                                >
-                                    {speech.isProcessing ? (
-                                        <LoaderIcon className="w-10 h-10 text-white animate-spin" />
-                                    ) : speech.isRecording ? (
-                                        <div className="w-8 h-8 bg-white rounded-md" />
-                                    ) : (
-                                        <MicIcon className="w-10 h-10 text-white" />
-                                    )}
-                                </button>
-                            )}
-
-                            {(speech.isRecording || speech.isProcessing) && (
-                                <VoiceMeter level={speech.level} voiceDetected={speech.voiceDetected} processing={speech.isProcessing} autoStop />
-                            )}
-
-                            {/* Error Display */}
-                            {speech.error && (
-                                <div className="w-full p-4 bg-rose-50 dark:bg-rose-900/20 rounded-2xl text-center">
-                                    <p className="text-rose-600 dark:text-rose-400 mb-3">{speech.error}</p>
-                                    <button
-                                        onClick={() => speech.reset()}
-                                        className="px-4 py-2 bg-rose-100 dark:bg-rose-800/30 text-rose-700 dark:text-rose-300 rounded-xl font-medium hover:bg-rose-200 dark:hover:bg-rose-800/50"
-                                    >
-                                        {tr('Попробовать снова', 'Try again')}</button>
-                                </div>
-                            )}
-
-                            {/* Result Display */}
-                            {speech.result && (
-                                <div className="w-full space-y-4">
-                                    {/* Score */}
-                                    <div className={`p-4 rounded-2xl text-center ${speech.result.isCorrect
-                                        ? 'bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/30'
-                                        : 'bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800/30'
-                                        }`}>
-                                        <div className="text-4xl mb-2">
-                                            {speech.result.score >= 90 ? '🎉' : speech.result.score >= 70 ? '👍' : speech.result.score >= 50 ? '🔄' : '🎯'}
-                                        </div>
-                                        <p className={`text-lg font-bold ${speech.result.isCorrect
-                                            ? 'text-emerald-700 dark:text-emerald-300'
-                                            : 'text-amber-700 dark:text-amber-300'
-                                            }`}>
-                                            {speech.result.feedback}
-                                        </p>
-                                        <p className="text-2xl font-bold mt-2 text-slate-800 dark:text-white">{speech.result.score}%</p>
-                                    </div>
-
-                                    {/* What was heard */}
-                                    <div className="p-3 bg-slate-100 dark:bg-slate-700 rounded-xl">
-                                        <p className="text-xs text-slate-400 dark:text-slate-500 mb-1">{tr('Распознано:', 'Recognised:')}</p>
-                                        <p className="text-slate-700 dark:text-slate-200 font-medium">"{speech.result.heard}"</p>
-                                    </div>
-
-                                    {/* Play My Recording */}
-                                    {speech.recordingUrl && (
-                                        <button
-                                            onClick={() => speech.playRecording()}
-                                            className="w-full py-3 flex items-center justify-center gap-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-xl font-bold hover:bg-indigo-200 dark:hover:bg-indigo-900/50 transition-colors"
-                                        >
-                                            {tr('🎧 Послушать свою запись', '🎧 Play your recording')}</button>
-                                    )}
-
-                                    {/* Try Again */}
-                                    <button
-                                        onClick={() => speech.reset()}
-                                        className="w-full py-3 bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 rounded-xl font-bold hover:bg-violet-200 dark:hover:bg-violet-900/50 transition-colors"
-                                    >
-                                        {tr('Попробовать снова', 'Try again')}</button>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Listen Button */}
-                        {!speech.isRecording && !speech.isProcessing && (
-                            <button
-                                onClick={async () => {
-                                    const text = pronunciationTarget === 'word' ? card.originalTerm : (currentExample?.sentence || '');
-                                    await playAudio(text, 0.75);
-                                }}
-                                className="mt-4 w-full py-3 flex items-center justify-center gap-2 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl font-medium hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
-                            >
-                                <VolumeIcon className="w-5 h-5" /> {tr('Послушать произношение', 'Listen to the pronunciation')}</button>
-                        )}
-                    </div>
-                </div>
+                <PronunciationModal
+                    position="absolute"
+                    items={[pronunciationTarget === 'word'
+                        ? { text: card.originalTerm, sub: card.translation }
+                        : { text: currentExample?.sentence || '' }]}
+                    onClose={() => setShowPronunciationMode(false)}
+                />
             )}
         </div>
     );

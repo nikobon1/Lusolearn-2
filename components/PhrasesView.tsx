@@ -7,7 +7,8 @@ import { loadAudio, playAudio } from '../services/geminiService';
 import { generatePhraseTemplates } from '../services/phrases';
 import { describeAiError } from '../services/client';
 import { notifyError, notifySuccess } from '../lib/notifications';
-import { CheckCircleIcon, LoaderIcon, PlusIcon, SparklesIcon, VolumeIcon, XIcon } from './Icons';
+import { CheckCircleIcon, LoaderIcon, MicIcon, PlusIcon, SparklesIcon, VolumeIcon, XIcon } from './Icons';
+import PronunciationModal from './PronunciationModal';
 import type { PracticeLog } from '../hooks/usePracticeLog';
 import { useCustomPhrases } from '../hooks/useCustomPhrases';
 import type { CefrLevel } from '../domain/reviewExercise';
@@ -60,7 +61,10 @@ const SayButton: React.FC<{ text: string }> = ({ text }) => {
     );
 };
 
-const TemplateCard: React.FC<{ t: PhraseTemplate; inCards: boolean; open: boolean; onToggle: () => void; onRemove?: () => void }> = ({ t, inCards, open, onToggle, onRemove }) => (
+const TemplateCard: React.FC<{ t: PhraseTemplate; inCards: boolean; open: boolean; onToggle: () => void; onRemove?: () => void }> = ({ t, inCards, open, onToggle, onRemove }) => {
+    // Pronunciation practice: index of the example to start from (null = closed)
+    const [sayFrom, setSayFrom] = useState<number | null>(null);
+    return (
     <li className="rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
         <button onClick={onToggle} className="flex w-full items-start justify-between gap-3 p-4 text-left">
             <span>
@@ -74,22 +78,43 @@ const TemplateCard: React.FC<{ t: PhraseTemplate; inCards: boolean; open: boolea
                 <p className="text-sm text-amber-800 dark:text-amber-300">💡 {t.note}</p>
                 <ul className="space-y-1">
                     {t.examples.map((ex, i) => (
-                        <li key={i} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-700/40">
+                        <li key={i} className="flex items-center gap-1 rounded-xl bg-slate-50 py-2 pl-3 pr-1 dark:bg-slate-700/40">
                             <span className="flex-1">
                                 <span className="block font-serif text-slate-800 dark:text-slate-100">{ex.pt}</span>
                                 <span className="block text-xs text-slate-500 dark:text-slate-400">{ex.ru}</span>
                             </span>
                             <SayButton text={ex.pt} />
+                            <button
+                                onClick={(e) => { e.stopPropagation(); setSayFrom(i); }}
+                                className="flex-shrink-0 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-violet-600 dark:hover:bg-slate-700"
+                                title={tr('Потренировать произношение', 'Practise pronunciation')}
+                            >
+                                <MicIcon className="h-4 w-4" />
+                            </button>
                         </li>
                     ))}
                 </ul>
-                {onRemove && (
-                    <button onClick={onRemove} className="text-xs font-bold text-slate-400 hover:text-rose-500">{tr('Удалить этот шаблон', 'Delete this template')}</button>
-                )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    {t.examples.length > 0 && (
+                        <button onClick={() => setSayFrom(0)} className="flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-sm font-bold text-violet-700 hover:bg-violet-100 dark:bg-violet-900/30 dark:text-violet-300 dark:hover:bg-violet-900/50">
+                            <MicIcon className="h-4 w-4" /> {tr('Произнести все фразы', 'Say all phrases')}</button>
+                    )}
+                    {onRemove && (
+                        <button onClick={onRemove} className="text-xs font-bold text-slate-400 hover:text-rose-500">{tr('Удалить этот шаблон', 'Delete this template')}</button>
+                    )}
+                </div>
             </div>
         )}
+        {sayFrom !== null && (
+            <PronunciationModal
+                items={t.examples.map(ex => ({ text: ex.pt, sub: ex.ru }))}
+                start={sayFrom}
+                onClose={() => setSayFrom(null)}
+            />
+        )}
     </li>
-);
+    );
+};
 
 const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFolder, practice, quickStart, onQuickDone, level }) => {
     const custom = useCustomPhrases(userId);
