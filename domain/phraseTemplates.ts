@@ -311,7 +311,7 @@ export const buildPhraseDrill = (
 ): PhraseDrillItem[] => {
     const pool = templates
         .filter(t => situations.includes(t.situation))
-        .flatMap(t => t.examples.map((example, i) => {
+        .flatMap(t => t.examples.map((example, i) => ({ example, i })).filter(({ example }) => !emptySlot(t.pt, example.pt)).map(({ example, i }) => {
             const key = `${t.id}|${i}`;
             const s = stats[key] || { right: 0, wrong: 0 };
             return { item: { key, template: t, example }, weight: (1 + 3 * s.wrong) / (1 + 0.8 * s.right) };
@@ -329,6 +329,15 @@ export const buildPhraseDrill = (
         pool.splice(pool.indexOf(chosen), 1);
     }
     return picked;
+};
+
+/**
+ * The example is just the frame with nothing in place of «…» (e.g. «Desculpe, não percebi.»).
+ * Such an example makes a contradictory task («write what goes in place of …» — nothing does), so the drill skips it.
+ */
+export const emptySlot = (templatePt: string, examplePt: string): boolean => {
+    const parts = templatePt.split('…');
+    return parts.length === 2 && norm(examplePt) === norm(parts.join(' '));
 };
 
 export type PhraseVerdict = 'correct' | 'almost' | 'wrong';
