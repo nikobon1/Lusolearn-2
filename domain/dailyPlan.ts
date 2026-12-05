@@ -31,7 +31,11 @@ export interface PlanSettings {
     level: CefrLevel;
     /** The first-run walkthrough was completed or skipped (synced, so it isn't shown again on another device) */
     onboarded?: boolean;
+    /** Order of new words: by frequency rank (default) or the learner's own words first */
+    newOrder?: NewOrder;
 }
+
+export type NewOrder = 'frequency' | 'own';
 
 export const DEFAULT_PLAN_SETTINGS: PlanSettings = { newPerDay: 10, reviewsPerDay: 60, level: 'A1' };
 export const NEW_PER_DAY_OPTIONS = [0, 5, 10, 15, 20];
@@ -82,8 +86,25 @@ export const isOwnWord = (card: Flashcard) => !(card.tags || []).some(t => BULK_
  * New cards: the learner's own words first (added via «Создать», stories, dialogues, videos — heard in real life),
  * then frequency-path words; each group in the order it was added (frequency words are added in frequency order).
  */
-export const getNewCards = (cards: Flashcard[]): Flashcard[] =>
-    cards.filter(isNewCard).sort((a, b) => (Number(isOwnWord(b)) - Number(isOwnWord(a))) || a.createdAt - b.createdAt);
+/**
+ * Order for new words.
+ * 'frequency': by rank in the frequency dictionary (1 = most common), words outside it after them
+ * (own words first among those); 'own': own words first, then by date added.
+ * `ranks` maps normalizeTerm(word) → rank; while it is still loading, frequency falls back to date added.
+ */
+export const sortNewCards = (cards: Flashcard[], order: NewOrder = 'frequency', ranks?: Map<string, number> | null): Flashcard[] => {
+    const own = (c: Flashcard) => Number(isOwnWord(c));
+    if (order === 'own') return [...cards].sort((a, b) => (own(b) - own(a)) || a.createdAt - b.createdAt);
+    const rank = (c: Flashcard) => ranks?.get(normalizeTerm(c.originalTerm)) ?? Infinity;
+    return [...cards].sort((a, b) => {
+        const ra = rank(a), rb = rank(b);
+        if (ra !== rb) return ra - rb;
+        return (own(b) - own(a)) || a.createdAt - b.createdAt;
+    });
+};
+
+export const getNewCards = (cards: Flashcard[], order?: NewOrder, ranks?: Map<string, number> | null): Flashcard[] =>
+    sortNewCards(cards.filter(isNewCard), order, ranks);
 
 export interface PlanSummary {
     reviewsDone: number;
@@ -160,7 +181,8 @@ export const buildPlanQueue = (
     settings: PlanSettings,
     exclude: Set<string> = new Set(),
     extra = 0,
-    now = Date.now()
+    now = Date.now(),
+    ranks?: Map<string, number> | null
 ): Flashcard[] => {
     const summary = summarizePlan(cards, progress, settings, now);
     const { relearn, fresh } = splitDue(cards, progress, now);
@@ -171,7 +193,7 @@ export const buildPlanQueue = (
     const relearnPart = relearn.filter(c => !exclude.has(c.id));
     const at = Math.min(RELEARN_OFFSET, freshPart.length);
     const reviews = [...freshPart.slice(0, at), ...relearnPart, ...freshPart.slice(at)];
-    const newCards = getNewCards(cards)
+    const newCards = getNewCards(cards, settings.newOrder, ranks)
         .filter(c => !exclude.has(c.id))
         .slice(0, summary.newLeft);
     return uniqueByTerm(interleave(reviews, newCards));

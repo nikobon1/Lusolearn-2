@@ -57,6 +57,20 @@ const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings,
                         <Chips options={NEW_PER_DAY_OPTIONS} value={settings.newPerDay} onChange={n => onChangeSettings({ newPerDay: n })} />
                     </div>
                     <div>
+                        <p className="mb-1 text-xs font-bold text-slate-500 dark:text-slate-400">{tr('Порядок новых слов', 'Order of new words')}</p>
+                        <div className="flex flex-wrap gap-1">
+                            {([['frequency', tr('Сначала самые частотные', 'Most common first')], ['own', tr('Сначала мои слова', 'My own words first')]] as const).map(([id, label]) => (
+                                <button key={id} onClick={() => onChangeSettings({ newOrder: id })} className={`h-8 rounded-lg px-3 text-sm font-bold ${(settings.newOrder ?? 'frequency') === id ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300'}`}>
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-snug text-slate-400">
+                            {(settings.newOrder ?? 'frequency') === 'frequency'
+                                ? tr('Новые слова идут по месту в частотном словаре: 1, 2, 3… Слова не из словаря — после них.', 'New words follow the frequency list: 1, 2, 3… Words outside it come after.')
+                                : tr('Сначала слова, которые вы добавили сами (видео, «Создать», истории), потом остальные.', 'Words you added yourself (videos, Create, stories) come first, then the rest.')}</p>
+                    </div>
+                    <div>
                         <p className="mb-1 text-xs font-bold text-slate-500 dark:text-slate-400">{tr('Повторений в день (максимум)', 'Reviews per day (maximum)')}</p>
                         <Chips options={REVIEWS_PER_DAY_OPTIONS} value={settings.reviewsPerDay} onChange={n => onChangeSettings({ reviewsPerDay: n })} />
                     </div>
