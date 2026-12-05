@@ -79,7 +79,9 @@ export const enforceRussianPatternExplanations = async (examples: Example[]): Pr
 export const extractVocabulary = async (
     input: string | { imageBase64: string; mimeType: string },
     mode: 'text' | 'image',
-    count: number = 5
+    count: number = 5,
+    /** Words the learner already has (cards / marked known) that occur in the text — not to be picked */
+    avoid: string[] = []
 ): Promise<VocabularyExtractionResult> => {
     const extractionSchema = {
         type: Type.OBJECT,
@@ -112,6 +114,8 @@ export const extractVocabulary = async (
     2. If VERB, provide infinitive.
     3. Context in ${AI_LANG}.
     4. Suggest a folder name in ${AI_LANG} that best describes all these words thematically.${lang === 'en' ? '' : ' (e.g. "Еда", "Природа", "Одежда", "Глаголы")'}
+    5. Each item must be a different word. If the text has fewer useful words, return fewer.${avoid.length ? `
+    6. The learner already knows these words — do NOT pick them: ${avoid.slice(0, 300).join(', ')}.` : ''}
 
     Return JSON with suggestedFolder and items array.
   `;

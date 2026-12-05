@@ -459,6 +459,8 @@ export default function App() {
                                 onCancel={() => setView(ViewState.Dashboard)}
                                 folders={folders}
                                 onCreateFolder={(newFolder) => setFolders(prev => [...prev, newFolder])}
+                                cards={cards}
+                                knownKeys={frequencyProgress.knownKeys}
                             />
                         </Suspense>
                     </div>

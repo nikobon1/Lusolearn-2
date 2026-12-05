@@ -7,6 +7,8 @@ import { Flashcard, VocabularyItem, Folder } from '../types';
 import { notifyError } from '../lib/notifications';
 
 import { tr } from '../lib/i18n';
+import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
+import { normalizeTerm } from '../shared/wordKeys';
 const TRIVIA_FACTS = [
     { title: tr('Лиссабон старше Рима', 'Lisbon is older than Rome'), text: tr('Столица Португалии на 4 века старше Рима. Это одна из старейших столиц Европы.', 'Portugal\'s capital is about four centuries older than Rome — one of the oldest capitals in Europe.') },
     { title: tr('Звучание языка', 'How it sounds'), text: tr('Европейский португальский часто сравнивают со славянскими языками из-за сильной редукции гласных и шипящих звуков.', 'European Portuguese is often compared to Slavic languages because of its heavily reduced vowels and “sh” sounds.') },
@@ -56,9 +58,16 @@ interface Props {
     onCancel: () => void;
     folders: Folder[];
     onCreateFolder?: (folder: Folder) => void;
+    /** Existing cards and words marked as known — skipped when picking words */
+    cards?: Flashcard[];
+    knownKeys?: Set<string>;
 }
 
-const Creator: React.FC<Props> = ({ onCardsCreated, onCancel, folders, onCreateFolder }) => {
+const MAX_WORDS = 50;
+
+const Creator: React.FC<Props> = ({ onCardsCreated, onCancel, folders, onCreateFolder, cards = [], knownKeys }) => {
+    const ranks = useFrequencyRanks();
+    const [skippedKnown, setSkippedKnown] = useState(0);
     const [step, setStep] = useState<'input' | 'selection' | 'generating'>('input');
     const [mode, setMode] = useState<'text' | 'image'>('text');
     const [textInput, setTextInput] = useState('');
@@ -125,17 +134,38 @@ const Creator: React.FC<Props> = ({ onCardsCreated, onCancel, folders, onCreateF
         setLoadingStatus(tr(`Анализируем и ищем топ ${wordCount} слов...`, `Analysing and picking the top ${wordCount} words...`));
         try {
             let result;
+            // Words the learner already has: cards + «знаю» from the frequency path
+            const haveKeys = new Set<string>([...cards.map(c => normalizeTerm(c.originalTerm)), ...(knownKeys ?? [])]);
+            // Ask for a few extra: some may still turn out to be known and get filtered out below
+            const ask = Math.min(MAX_WORDS + 10, wordCount + Math.max(3, Math.ceil(wordCount * 0.3)));
 
             if (mode === 'image' && selectedImage) {
                 const base64Data = selectedImage.split(',')[1];
                 const mimeType = selectedImage.split(';')[0].split(':')[1];
-                result = await extractVocabulary({ imageBase64: base64Data, mimeType }, 'image', wordCount);
+                result = await extractVocabulary({ imageBase64: base64Data, mimeType }, 'image', ask);
             } else {
-                result = await extractVocabulary(textInput, 'text', wordCount);
+                // Tell the AI which known words occur in the text (exact word forms)
+                const tokens = new Set(textInput.toLowerCase().split(/[^a-zà-ÿ-]+/i).filter(Boolean));
+                const avoid = [...haveKeys].filter(k => k.split(' ').every(w => tokens.has(w)));
+                result = await extractVocabulary(textInput, 'text', ask, avoid);
             }
 
-            // Filter invalid items
-            const items = (result.items || []).filter(item => item && item.word && item.translation);
+            // Filter invalid, already known and repeated items; most frequent first; trim to the asked number
+            const seenKeys = new Set<string>();
+            const valid = (result.items || []).filter(item => item && item.word && item.translation);
+            const fresh = valid.filter(item => {
+                const key = normalizeTerm(item.word);
+                if (haveKeys.has(key) || seenKeys.has(key)) return false;
+                seenKeys.add(key);
+                return true;
+            });
+            const rankOf = (item: VocabularyItem) => ranks?.get(normalizeTerm(item.word)) ?? Infinity;
+            const items = fresh
+                .map((item, i) => ({ item, i }))
+                .sort((a, b) => (rankOf(a.item) - rankOf(b.item)) || a.i - b.i)
+                .map(x => x.item)
+                .slice(0, wordCount);
+            setSkippedKnown(valid.filter(item => haveKeys.has(normalizeTerm(item.word))).length);
             const suggestedFolder = result.suggestedFolder;
 
             if (isMounted.current) {
@@ -269,7 +299,7 @@ const Creator: React.FC<Props> = ({ onCardsCreated, onCancel, folders, onCreateF
                                     <input
                                         type="range"
                                         min="1"
-                                        max="20"
+                                        max={MAX_WORDS}
                                         value={wordCount}
                                         onChange={(e) => setWordCount(parseInt(e.target.value))}
                                         className="flex-1 accent-emerald-600"
@@ -350,7 +380,13 @@ const Creator: React.FC<Props> = ({ onCardsCreated, onCancel, folders, onCreateF
                 {/* STEP 2: SELECTION */}
                 {step === 'selection' && (
                     <div>
-                        <h3 className="font-bold text-slate-800 dark:text-white mb-4">{tr('Найдено слов:', 'Words found:')} {extractedItems.length}</h3>
+                        <h3 className="font-bold text-slate-800 dark:text-white mb-1">{tr('Найдено слов:', 'Words found:')} {extractedItems.length}</h3>
+                        <p className="mb-4 text-xs text-slate-400">
+                            {tr('Самые частотные — сверху. ', 'Most common words first. ')}
+                            {skippedKnown > 0 && tr(`Пропущено слов, которые у вас уже есть: ${skippedKnown}.`, `Skipped words you already have: ${skippedKnown}.`)}</p>
+                        {extractedItems.length === 0 && (
+                            <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">{tr('Новых слов не нашлось — похоже, все полезные слова из этого текста у вас уже есть.', 'No new words found — looks like you already have all the useful words from this text.')}</p>
+                        )}
 
                         {/* AI Suggested Folder */}
                         <div className="mb-4 p-3 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800">
@@ -374,10 +410,16 @@ const Creator: React.FC<Props> = ({ onCardsCreated, onCancel, folders, onCreateF
                                     <div className={`w-5 h-5 rounded border flex items-center justify-center mt-0.5 ${selectedItems.has(idx) ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-500'}`}>
                                         {selectedItems.has(idx) && <PlusIcon className="w-3 h-3 rotate-45" />}
                                     </div>
-                                    <div>
+                                    <div className="min-w-0 flex-1">
                                         <p className="font-bold text-slate-800 dark:text-white">{item.word} <span className="font-normal text-slate-500 dark:text-slate-400">- {item.translation}</span></p>
                                         <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{item.context}</p>
                                     </div>
+                                    {(() => {
+                                        const r = ranks?.get(normalizeTerm(item.word));
+                                        return r
+                                            ? <span title={tr('Место в частотном словаре', 'Rank in the frequency list')} className={`flex-shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold ${r <= 500 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>№{r}</span>
+                                            : <span title={tr('Нет в топ-1650 частотных слов', 'Not in the top 1650 words')} className="flex-shrink-0 rounded-md bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-400 dark:bg-slate-700/50">{tr('редкое', 'rare')}</span>;
+                                    })()}
                                 </div>
                             ))}
                         </div>
