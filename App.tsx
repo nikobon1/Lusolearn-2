@@ -36,6 +36,8 @@ import { FREQUENCY_FOLDER_NAME } from './domain/frequencyDictionary';
 import { tr } from './lib/i18n';
 import { useUiLanguage } from './hooks/useUiLanguage';
 import { useBackHandler } from './lib/backStack';
+import { parentView } from './domain/tabs';
+import PracticeHub from './components/PracticeHub';
 import { useExampleBackfill } from './hooks/useExampleBackfill';
 import { describeAiError } from './services/client';
 import { clearCreationJob, setCreationSink, useCreationJob } from './lib/creationJob';
@@ -77,7 +79,7 @@ export default function App() {
         if (launchView === 'create') return ViewState.Create;
         try {
             const saved = sessionStorage.getItem('luso_view') as ViewState | null;
-            const restorable = [ViewState.Dashboard, ViewState.Frequency, ViewState.Lessons, ViewState.Conjugation, ViewState.Phrases, ViewState.Dialogues, ViewState.StoryList, ViewState.Create];
+            const restorable = [ViewState.Dashboard, ViewState.Words, ViewState.Practice, ViewState.Progress, ViewState.Frequency, ViewState.Lessons, ViewState.Conjugation, ViewState.Phrases, ViewState.Dialogues, ViewState.StoryList, ViewState.Create];
             return saved && restorable.includes(saved) ? saved : ViewState.Dashboard;
         } catch {
             return ViewState.Dashboard;
@@ -86,8 +88,8 @@ export default function App() {
     useEffect(() => {
         try { sessionStorage.setItem('luso_view', view); } catch { /* storage unavailable */ }
     }, [view]);
-    // Android back gesture: from any section back to its parent (a story → the story list, anything else → Home)
-    useBackHandler(view === ViewState.Dashboard ? null : view, () => setView(v => (v === ViewState.Story ? ViewState.StoryList : ViewState.Dashboard)));
+    // Android back gesture: a section → its tab (Phrases → «Практика», Create → «Слова»), a tab → «Сегодня»
+    useBackHandler(view === ViewState.Dashboard ? null : view, () => setView(v => parentView(v)));
 
     const {
         user, cards, setCards, folders, setFolders, savedStories, setSavedStories,
@@ -315,7 +317,7 @@ export default function App() {
         if (creation.error) notifyError(describeAiError(creation.error, tr('Ошибка при генерации. Готовые карточки сохранены.', 'Something went wrong while generating. The finished cards are saved.')), 8000);
         if (creation.created.length > 0) setJustCreated(creation.created);
         clearCreationJob();
-        setView(v => (v === ViewState.Create ? ViewState.Dashboard : v));
+        setView(v => (v === ViewState.Create ? ViewState.Words : v));
     }, [creation]);
     // Leaving the page while cards are being made would stop it
     useEffect(() => {
@@ -409,15 +411,9 @@ export default function App() {
             <NotificationCenter />
             <Layout
                 view={view}
-                routeSteps={routeSteps}
                 setView={setView}
                 user={user}
-                theme={theme}
-                toggleTheme={toggleTheme}
-                onLogout={handleLogout}
-                onOpenStudy={startPlanSession}
                 dueCount={dueCount}
-                onShowHelp={() => setShowOnboarding(true)}
             >
                 {creation && !creation.finished && view !== ViewState.Create && (
                     <button onClick={() => setView(ViewState.Create)} className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-emerald-200 bg-white px-4 py-3 text-left shadow-xl dark:border-emerald-800 dark:bg-slate-800 md:bottom-6 md:left-auto md:right-6 md:mx-0 md:w-80">
@@ -445,8 +441,13 @@ export default function App() {
                         <p className="mt-2 text-center text-[11px] text-slate-400">{tr('«Позже» — слова первыми войдут в новые слова плана на сегодня', '“Later” — these words come first among the plan\'s new words')}</p>
                     </div>
                 )}
-                {view === ViewState.Dashboard && (
+                {view === ViewState.Practice && (
+                    <PracticeHub routeSteps={routeSteps} setView={setView} onFreePractice={() => setShowStudyConfig(true)} />
+                )}
+                {(view === ViewState.Dashboard || view === ViewState.Words || view === ViewState.Progress) && (
                 <DashboardView
+                    section={view === ViewState.Words ? 'words' : view === ViewState.Progress ? 'progress' : 'today'}
+                    onShowHelp={() => setShowOnboarding(true)} onLogout={handleLogout}
                     session={session} user={user} cards={cards} setCards={setCards} folders={folders} setFolders={setFolders}
                     setView={setView} onStartStudy={handleStartStudy} onShowStudyConfig={() => setShowStudyConfig(true)}
                     onOpenList={setListModalConfig} onStudySingleCard={handleStudySingleCard} theme={theme} toggleTheme={toggleTheme}
@@ -487,7 +488,7 @@ export default function App() {
                     <div className="w-full h-full md:h-[85vh] md:max-w-4xl bg-white dark:bg-slate-800 md:rounded-2xl md:shadow-2xl md:border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col">
                         <Suspense fallback={<ScreenFallback className="h-full flex items-center justify-center p-4" />}>
                             <Creator
-                                onCancel={() => setView(ViewState.Dashboard)}
+                                onCancel={() => setView(ViewState.Words)}
                                 folders={folders}
                                 onCreateFolder={(newFolder) => setFolders(prev => [...prev, newFolder])}
                                 cards={cards}
@@ -558,7 +559,7 @@ export default function App() {
                         <div className="flex justify-between items-center mb-8">
                             <h2 className="text-3xl font-bold text-slate-800 dark:text-white serif">{tr('Истории', 'Stories')}</h2>
                             <div className="flex gap-2">
-                                <button onClick={() => setView(ViewState.Dashboard)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 font-bold">{tr('Назад', 'Back')}</button>
+                                <button onClick={() => setView(ViewState.Practice)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 font-bold">{tr('Назад', 'Back')}</button>
                                 <button onClick={() => setShowStoryConfig(true)} className="px-6 py-3 bg-amber-600 text-white rounded-xl font-bold shadow-lg">{tr('Новая', 'New')}</button>
                             </div>
                         </div>

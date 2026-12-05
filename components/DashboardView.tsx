@@ -29,6 +29,8 @@ import {
 } from './Icons';
 
 import { tr } from '../lib/i18n';
+import { useBackHandler } from '../lib/backStack';
+import AppSettings from './AppSettings';
 interface DashboardProps {
     session: Session | null;
     user: UserProfile;
@@ -57,6 +59,10 @@ interface DashboardProps {
     studySeconds: Record<string, number>;
     theme: 'light' | 'dark';
     toggleTheme: () => void;
+    /** Which tab this screen is: «Сегодня», «Слова» or «Прогресс» */
+    section: 'today' | 'words' | 'progress';
+    onShowHelp: () => void;
+    onLogout: () => void;
 }
 
 const RECENT_DAYS = 7;
@@ -70,8 +76,11 @@ const DashboardView: React.FC<DashboardProps> = ({
     session, user, cards, setCards, folders, setFolders,
     setView, onStartStudy, onShowStudyConfig, onOpenList, onStudySingleCard,
     planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartChoice, reviewRecords, practiceEntries, onShowCards, onPracticeCards, onStudyCards, studySeconds,
-    theme, toggleTheme
+    theme, toggleTheme, section, onShowHelp, onLogout
 }) => {
+    const [showAdd, setShowAdd] = useState(false);
+    useBackHandler(showAdd ? 'add-words' : null, () => setShowAdd(false));
+    const goAdd = (v: ViewState) => { setShowAdd(false); setView(v); };
     // Local State for Dashboard UI
     const [activeFolderId, setActiveFolderId] = useState<string>('all');
     const [showNewFolderInput, setShowNewFolderInput] = useState(false);
@@ -344,7 +353,9 @@ const DashboardView: React.FC<DashboardProps> = ({
     return (
         <div className="flex-1 overflow-y-auto p-4 md:p-8 scrollbar-thin">
             <div className="max-w-7xl mx-auto">
-                <header className="mb-8 flex items-end justify-between">
+                {section === 'today' && (
+                <div className="mx-auto max-w-2xl">
+                <header className="mb-6 flex items-end justify-between">
                     <div>
                         <h1 className="text-3xl font-bold text-slate-800 dark:text-white serif mb-1" title={greeting.ru}>
                             {greeting.pt}{name ? `, ${name}` : ''}!
@@ -352,16 +363,9 @@ const DashboardView: React.FC<DashboardProps> = ({
                         <p className="text-slate-600 dark:text-slate-300">{greeting.subtitlePt}</p>
                         <p className="text-xs text-slate-400 dark:text-slate-500">{greeting.ru}{name ? `, ${name}` : ''}! {greeting.subtitleRu}</p>
                     </div>
-                    <div className="md:hidden flex gap-2">
-                        <button onClick={toggleTheme} className="p-2 bg-white dark:bg-slate-700 rounded-xl text-slate-500 dark:text-slate-400 shadow-sm">
-                            {theme === 'dark' ? <SunIcon className="w-6 h-6" /> : <MoonIcon className="w-6 h-6" />}
-                        </button>
-                    </div>
                 </header>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    {/* Left Column: Stats & Actions */}
-                    <div className="lg:col-span-4 space-y-6">
+                <div className="space-y-6">
                         <DuplicatesBanner cards={cards} setCards={setCards} session={session} />
                         {cards.length === 0 && (
                             <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
@@ -372,36 +376,30 @@ const DashboardView: React.FC<DashboardProps> = ({
                         )}
                         <DailyPlanWidget summary={planSummary} settings={planSettings} onChangeSettings={onChangePlanSettings} onStart={onStartPlan}
                             steps={routeSteps} onStep={onRouteStep} onMorePhrases={() => { const p = routeSteps.find(s => s.id === 'phrases'); if (p) onRouteStep(p); }} />
+                </div>
+                </div>
+                )}
+
+                {section === 'progress' && (
+                <div className="mx-auto max-w-2xl space-y-6">
+                    <h1 className="serif text-3xl font-bold text-slate-800 dark:text-white">{tr('Прогресс', 'Progress')}</h1>
                         <StatsWidget cards={cards} user={user} records={reviewRecords} practice={practiceEntries} markedKnown={frequencyProgress.knownKeys}
                             settings={planSettings} onChangeSettings={onChangePlanSettings} onShowCards={onShowCards} onPracticeCards={onPracticeCards}
                             onAddWords={() => setView(ViewState.Frequency)} studySeconds={studySeconds} />
 
-                        {/* More practice — phones only (on a computer the same modes are in the sidebar) */}
-                        <div className="md:hidden rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                            <h3 className="mb-3 font-bold text-slate-800 dark:text-white">{tr('Ещё занятия', 'More practice')}</h3>
-                            <div className="grid grid-cols-2 gap-2">
-                                {PRACTICE_MODES.map(mode => {
-                                    const Icon = mode.icon;
-                                    return (
-                                        <div key={mode.id} className={`relative rounded-2xl border ${mode.tone}`}>
-                                            <button onClick={() => setView(mode.view)} className="flex w-full flex-col items-start gap-1.5 p-3 pr-8 text-left">
-                                                <span className="flex items-center gap-1.5"><Icon className="h-5 w-5" /><ModeStatusBadge status={modeStatus(routeSteps, mode)} /></span>
-                                                <span className="font-bold leading-tight">{mode.label}</span>
-                                                <span className="text-[11px] leading-snug opacity-70">{mode.subtitle}</span>
-                                            </button>
-                                            <button onClick={() => setOpenModeInfo(v => (v === mode.id ? null : mode.id))} aria-label={tr(`Как работает: ${mode.label}`, `How it works: ${mode.label}`)} aria-expanded={openModeInfo === mode.id}
-                                                className={`absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold opacity-60 hover:opacity-100 ${openModeInfo === mode.id ? 'bg-black/5 opacity-100 dark:bg-white/10' : ''}`}>?</button>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                            {openModeInfo && PRACTICE_MODES.some(m => m.id === openModeInfo) && (
-                                <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-600 dark:bg-slate-700/50 dark:text-slate-300">
-                                    <b>{PRACTICE_MODES.find(m => m.id === openModeInfo)!.label}.</b> {PRACTICE_MODES.find(m => m.id === openModeInfo)!.details}
-                                </p>
-                            )}
-                        </div>
+                    <AppSettings theme={theme} toggleTheme={toggleTheme} onShowHelp={onShowHelp} onLogout={onLogout} />
+                </div>
+                )}
 
+                {section === 'words' && (<>
+                <header className="mb-4 flex items-center justify-between gap-3">
+                    <h1 className="serif text-3xl font-bold text-slate-800 dark:text-white">{tr('Слова', 'Words')}</h1>
+                    <button onClick={() => setShowAdd(true)} className="flex h-11 flex-shrink-0 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-700 dark:bg-emerald-600 dark:hover:bg-emerald-700">
+                        <PlusIcon className="h-4 w-4" /> {tr('Добавить', 'Add')}
+                    </button>
+                </header>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className="lg:col-span-4 space-y-6">
                         {/* Folders Widget */}
                         <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-slate-100 dark:border-slate-700">
                             <div className="flex justify-between items-center mb-4">
@@ -545,7 +543,37 @@ const DashboardView: React.FC<DashboardProps> = ({
                         </div>
                     </div>
                 </div>
+                </>)}
             </div>
+
+            {showAdd && (
+                <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/45 backdrop-blur-sm sm:items-center" onClick={() => setShowAdd(false)}>
+                    <div role="dialog" aria-label={tr('Добавить слова', 'Add words')} className="w-full max-w-md rounded-t-[28px] bg-white p-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] shadow-2xl dark:bg-slate-800 sm:rounded-[28px]" onClick={e => e.stopPropagation()}>
+                        <div className="mb-1 flex items-center justify-between px-1">
+                            <h2 className="text-xl font-bold text-slate-800 dark:text-white">{tr('Добавить слова', 'Add words')}</h2>
+                            <button onClick={() => setShowAdd(false)} aria-label={tr('Закрыть', 'Close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"><XIcon className="h-5 w-5" /></button>
+                        </div>
+                        <p className="mb-3 px-1 text-sm text-slate-500 dark:text-slate-400">{tr('Откуда взять новые слова?', 'Where should new words come from?')}</p>
+                        <div className="space-y-2">
+                            {([
+                                { view: ViewState.Frequency, icon: '📊', title: tr('Самые частотные слова', 'The most common words'), sub: tr('Следующие по списку частотности · рекомендуем', 'Next on the frequency list · recommended'), main: true },
+                                { view: ViewState.Create, icon: '📝', title: tr('Из текста или фото', 'From a text or photo'), sub: tr('Вставьте абзац или сфотографируйте страницу', 'Paste a paragraph or photograph a page') },
+                                { view: ViewState.Lessons, icon: '▶️', title: tr('Из видео на YouTube', 'From a YouTube video'), sub: tr('Слова и фразы из субтитров ролика', 'Words and phrases from the video\'s subtitles') },
+                            ] as const).map(item => (
+                                <button key={item.view} onClick={() => goAdd(item.view)}
+                                    className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left transition-colors ${'main' in item ? 'border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' : 'border border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700'}`}>
+                                    <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-white text-xl shadow-sm dark:bg-slate-700">{item.icon}</span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block font-bold text-slate-800 dark:text-white">{item.title}</span>
+                                        <span className="block text-sm text-slate-500 dark:text-slate-400">{item.sub}</span>
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                        <p className="mt-3 text-center text-xs text-slate-400">{tr('Слова, которые у вас уже есть, не предлагаются. Карточки создаются в фоне.', 'Words you already have aren\'t suggested. Cards are created in the background.')}</p>
+                    </div>
+                </div>
+            )}
 
             {showSortModal && (
                 <div className="absolute inset-0 z-[70] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
