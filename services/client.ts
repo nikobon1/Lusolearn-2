@@ -43,8 +43,8 @@ export async function callWithRetry<T>(fn: () => Promise<T>, retries = 3, delay 
                 err.message.includes('exhausted')
             ));
 
-        // A spend cap won't lift in a few seconds — don't retry
-        if (retries > 0 && isRateLimit && !isSpendCapError(error)) {
+        // A spend cap or a daily limit won't lift in a few seconds — don't retry
+        if (retries > 0 && isRateLimit && !isSpendCapError(error) && !isDailyQuotaError(error)) {
             logger.warn(`Rate limit hit (429). Retrying in ${delay}ms... (${retries} left)`);
             await new Promise(resolve => setTimeout(resolve, delay));
             return callWithRetry(fn, retries - 1, delay * 2);
@@ -53,6 +53,12 @@ export async function callWithRetry<T>(fn: () => Promise<T>, retries = 3, delay 
     }
 }
 
+
+/** A per-day request limit of a model is used up (resets the next day) */
+export const isDailyQuotaError = (error: unknown): boolean => {
+    const msg = ((error as { message?: string })?.message || '').toLowerCase();
+    return msg.includes('per_day') || msg.includes('perday') || msg.includes('per day');
+};
 
 /** The project's monthly spend cap (set in AI Studio → Spend) is reached — not the credit balance. */
 export const isSpendCapError = (error: unknown): boolean => {

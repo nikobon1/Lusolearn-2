@@ -1,4 +1,5 @@
-import { generateContent, callWithRetry } from "./client";
+import { generateContent, callWithRetry, isDailyQuotaError } from "./client";
+import { MODELS } from "../shared/models";
 import { findGlobalAudio, saveGlobalAudio } from "./supabase";
 import { prefixedHash } from "../lib/hash";
 import { env } from "../config/env";
@@ -176,7 +177,8 @@ export const loadAudio = async (text: string, source?: string): Promise<AudioBuf
     return promise;
 };
 
-export const playAudio = async (textOrSource: string, rate: number = 1.0) => {
+/** `stored` — the card's own recording of this text (base64/URL), used at normal speed */
+export const playAudio = async (textOrSource: string, rate: number = 1.0, stored?: string) => {
     console.log(`🔊🔊🔊 [NEW AUDIO CODE] playAudio called! Text: "${textOrSource.substring(0, 30)}...", Rate: ${rate}`);
 
     // Determine if input is URL, base64, or plain text.
@@ -188,7 +190,7 @@ export const playAudio = async (textOrSource: string, rate: number = 1.0) => {
     // For direct audio sources (base64/URL) use hash as key to avoid huge cache keys.
     const isDirectSource = isBase64 || isUrl;
     const key = isDirectSource ? prefixedHash(textOrSource, 'h') : textOrSource;
-    const source = isDirectSource ? textOrSource : undefined;
+    const source = isDirectSource ? textOrSource : stored;
 
     try {
         const ctx = getAudioContext();
@@ -214,7 +216,14 @@ export const playAudio = async (textOrSource: string, rate: number = 1.0) => {
 
     } catch (e) {
         console.error("[Audio] Playback failed:", e);
+        if (!isDirectSource) await speakWithDevice(textOrSource, rate);
     }
+};
+
+/** Preload only what is already recorded (shared audio base) — generating every example ahead burned the daily voice limit */
+export const preloadCachedAudio = (text: string) => {
+    if (bufferCache.has(text)) return;
+    findGlobalAudio(text).then(url => { if (url) preloadAudio(text, url); }).catch(() => undefined);
 };
 
 export const preloadAudio = (text: string, source?: string) => {
@@ -268,9 +277,14 @@ export const generateAudio = async (text: string, mode: 'card' | 'story' = 'card
 
     console.log(`[Gemini TTS] Generating audio for: "${text.substring(0, 30)}..."`);
 
+    // Main voice model first; when its daily limit is used up — the next one (separate quota)
+    const models = [env.geminiTtsModel, ...MODELS.ttsFallbacks].filter(m => !exhaustedTtsModels.has(m));
+    if (models.length === 0) throw new Error('TTS daily limit reached (per day) for every voice model');
+    let lastError: unknown;
+    for (const model of models) {
     try {
         const response = await callWithRetry(() => generateContent({
-            model: env.geminiTtsModel,
+            model,
             contents: { parts: [{ text: textWithInstruction }] },
             config: {
                 responseModalities: ["AUDIO"],
@@ -291,10 +305,38 @@ export const generateAudio = async (text: string, mode: 'card' | 'story' = 'card
 
         throw new Error("No audio generated");
     } catch (error) {
+        lastError = error;
+        if (isDailyQuotaError(error)) {
+            console.warn(`[Gemini TTS] Daily limit reached for ${model}, trying the next voice model`);
+            exhaustedTtsModels.add(model);
+            continue;
+        }
         console.error('[Gemini TTS] Error:', error);
         throw error;
     }
+    }
+    throw lastError;
 };
+
+/** Voice models whose daily limit is used up in this session — not asked again until reload */
+const exhaustedTtsModels = new Set<string>();
+
+/** Last resort: the phone's own voice (pt-PT if installed) — so the 🔊 button never stays silent. */
+const speakWithDevice = (text: string, rate = 1): Promise<void> => new Promise(resolve => {
+    try {
+        const synth = window.speechSynthesis;
+        if (!synth) return resolve();
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const voices = synth.getVoices();
+        u.voice = voices.find(v => v.lang === 'pt-PT') || voices.find(v => v.lang.replace('_', '-').toLowerCase() === 'pt-pt') || voices.find(v => v.lang.toLowerCase().startsWith('pt')) || null;
+        u.lang = 'pt-PT';
+        u.rate = rate;
+        u.onend = () => resolve();
+        u.onerror = () => resolve();
+        synth.speak(u);
+    } catch { resolve(); }
+});
 
 // ---------- Sequential playback (story read-aloud with highlighting) ----------
 
@@ -313,8 +355,12 @@ export const playAndWait = async (text: string, rate = 1.0): Promise<void> => {
     const pace = paceForRate(rate);
     let buffer: AudioBuffer;
     let playRate = pace ? 1 : rate;
-    try { buffer = await loadAudio(paceKey(text, pace)); }
-    catch (e) { if (!pace) throw e; buffer = await loadAudio(text); playRate = rate; }
+    try {
+        try { buffer = await loadAudio(paceKey(text, pace)); }
+        catch (e) { if (!pace) throw e; buffer = await loadAudio(text); playRate = rate; }
+    } catch {
+        return speakWithDevice(text, rate);
+    }
     stopAudio();
     await new Promise<void>(resolve => {
         const node = ctx.createBufferSource();

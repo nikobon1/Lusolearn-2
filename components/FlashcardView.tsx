@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 const FLIP_HALF_MS = 140;
 import { Flashcard, Example, Pattern } from '../types';
 import { VolumeIcon, BookIcon, XIcon, HomeIcon, GridIcon, LoaderIcon, MicIcon } from './Icons';
-import { playAudio, loadAudio, getOrGenerateAudio, preloadAudio, translateExplanationToRussian } from '../services/geminiService';
+import { playAudio, getOrGenerateAudio, preloadAudio, preloadCachedAudio, translateExplanationToRussian } from '../services/geminiService';
 import PronunciationModal from './PronunciationModal';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../domain/frequencyDictionary';
@@ -127,7 +127,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
         // Start generating audio for the current active example immediately
         const ex = card.examples.find(e => e.level === activeLevel);
         if (ex) {
-            preloadAudio(ex.sentence);
+            preloadCachedAudio(ex.sentence);
         }
     }, [card, activeLevel]);
 
@@ -177,8 +177,8 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
             // Use loadAudio to ensure caching. 
             // If it was preloaded, this will be instant (promise resolves immediately).
             // If it wasn't, it handles generation/fetching transparently.
-            await loadAudio(text, source);
-            await playAudio(text, playbackSpeed);
+            // playAudio loads (cache → shared base → AI voice → the phone's voice) and plays
+            await playAudio(text, playbackSpeed, source);
 
             // If we generated new audio for the main word (and didn't have it before), save it
             if (target === 'main' && !card.audioBase64) {
