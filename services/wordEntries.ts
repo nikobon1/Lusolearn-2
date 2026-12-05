@@ -51,3 +51,19 @@ export const getWordDetails = async (term: string, translation: string): Promise
     details.examples = await enforceRussianPatternExplanations(details.examples || []);
     return { details, cached: !!payload.cached, saved: !!payload.saved, entryId: payload.entryId };
 };
+
+/** Adds example sentences for the levels a card lacks (A1–B2); the shared word entry is completed too. */
+export const fillMissingExamples = async (term: string, translation: string, examples: AICardDetails['examples']): Promise<AICardDetails['examples']> => {
+    const response = await fetch('/api/word', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'fill', term, translation, lang, examples }),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(payload?.examples)) {
+        const error = new Error(payload?.error || `Word service error (${response.status})`) as Error & { status?: number };
+        error.status = response.status;
+        throw error;
+    }
+    return enforceRussianPatternExplanations(payload.examples);
+};

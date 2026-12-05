@@ -60,7 +60,7 @@ Each template:
 - pt: the Portuguese pattern with EXACTLY ONE slot written as "…" (the Unicode ellipsis), e.g. "Queria …, se faz favor." or "A renda inclui …?". The slot is where the learner plugs in different words.
 - ru: ${AI_LANG} meaning of the pattern, with "…" in the same place.
 - note: one or two short sentences in ${AI_LANG}: when to use it, politeness, a grammar or usage point specific to Portugal.
-- examples: 4 full sentences made from the pattern by filling the slot ONLY — the text before and after "…" must stay exactly the same (same words, same punctuation). Each with a natural ${AI_LANG} translation (ru).
+- examples: exactly 2 full sentences made from the pattern by filling the slot ONLY — the text before and after "…" must stay exactly the same (same words, same punctuation). Each with a natural ${AI_LANG} translation (ru).
 
 Also return:
 - label: a short ${AI_LANG} name for the situation (2–4 words, capitalised), e.g. ${lang === 'en' ? '"Renting a flat"' : '"Аренда квартиры"'}.
