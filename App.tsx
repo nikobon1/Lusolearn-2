@@ -38,6 +38,7 @@ import { useUiLanguage } from './hooks/useUiLanguage';
 import { useBackHandler } from './lib/backStack';
 import { parentView } from './domain/tabs';
 import PracticeHub from './components/PracticeHub';
+import FlowGate, { flowNext } from './components/FlowGate';
 import { useExampleBackfill } from './hooks/useExampleBackfill';
 import { describeAiError } from './services/client';
 import { clearCreationJob, setCreationSink, useCreationJob } from './lib/creationJob';
@@ -89,7 +90,7 @@ export default function App() {
         try { sessionStorage.setItem('luso_view', view); } catch { /* storage unavailable */ }
     }, [view]);
     // Android back gesture: a section → its tab (Phrases → «Практика», Create → «Слова»), a tab → «Сегодня»
-    useBackHandler(view === ViewState.Dashboard ? null : view, () => setView(v => parentView(v)));
+    useBackHandler(view === ViewState.Dashboard ? null : view, () => { setFlow(false); setView(v => parentView(v)); });
 
     const {
         user, cards, setCards, folders, setFolders, savedStories, setSavedStories,
@@ -373,7 +374,29 @@ export default function App() {
             return setView(ViewState.Conjugation);
         }
     };
-    const backToRoute = () => { setQuick(null); setView(ViewState.Dashboard); };
+    // «Заниматься»: one button walks through all of today's steps; between steps — a short «дальше» screen
+    const [flow, setFlow] = useState(false);
+    const [flowGate, setFlowGate] = useState(false);
+    const [flowStep, setFlowStep] = useState<RouteStep['id'] | null>(null);
+    useBackHandler(flowGate ? 'flow-gate' : null, () => { setFlowGate(false); setFlow(false); });
+    const startFlow = () => {
+        const next = flowNext(routeSteps);
+        if (!next) return;
+        setFlow(true);
+        setFlowStep(next.id);
+        handleRouteStep(next);
+    };
+    /** A step of the route has ended: in the flow show what's next, otherwise back to «Сегодня» */
+    const stepEnded = () => {
+        setQuick(null);
+        setView(ViewState.Dashboard);
+        if (flow) setFlowGate(true);
+    };
+    const flowContinue = (step: RouteStep) => { setFlowGate(false); setFlowStep(step.id); handleRouteStep(step); };
+    const flowFinish = () => { setFlowGate(false); setFlow(false); };
+    /** Leaving through the tabs or a single step ends the flow */
+    const navigate = (v: ViewState) => { setFlow(false); setFlowGate(false); setView(v); };
+    const backToRoute = stepEnded;
 
     /** Put cards on pause (or return them). Progress is kept; only the tag changes. */
     const handleSetPaused = async (ids: string[], paused: boolean) => {
@@ -411,7 +434,7 @@ export default function App() {
             <NotificationCenter />
             <Layout
                 view={view}
-                setView={setView}
+                setView={navigate}
                 user={user}
                 dueCount={dueCount}
             >
@@ -444,7 +467,10 @@ export default function App() {
                 {view === ViewState.Practice && (
                     <PracticeHub routeSteps={routeSteps} setView={setView} onFreePractice={() => setShowStudyConfig(true)} />
                 )}
-                {(view === ViewState.Dashboard || view === ViewState.Words || view === ViewState.Progress) && (
+                {view === ViewState.Dashboard && flowGate && (
+                    <FlowGate steps={routeSteps} lastStep={flowStep} onNext={flowContinue} onFinish={flowFinish} />
+                )}
+                {((view === ViewState.Dashboard && !flowGate) || view === ViewState.Words || view === ViewState.Progress) && (
                 <DashboardView
                     section={view === ViewState.Words ? 'words' : view === ViewState.Progress ? 'progress' : 'today'}
                     onShowHelp={() => setShowOnboarding(true)} onLogout={handleLogout}
@@ -452,7 +478,7 @@ export default function App() {
                     setView={setView} onStartStudy={handleStartStudy} onShowStudyConfig={() => setShowStudyConfig(true)}
                     onOpenList={setListModalConfig} onStudySingleCard={handleStudySingleCard} theme={theme} toggleTheme={toggleTheme}
                     planSummary={plan.summary} planSettings={plan.settings} onChangePlanSettings={plan.setSettings} onStartPlan={startPlanSession}
-                    routeSteps={routeSteps} onRouteStep={handleRouteStep} onStartChoice={startWith}
+                    routeSteps={routeSteps} onRouteStep={(step) => { setFlow(false); handleRouteStep(step); }} onStartFlow={startFlow} onStartChoice={startWith}
                     reviewRecords={reviewHistory.records} practiceEntries={practiceLog.entries}
                     onShowCards={(title, list) => setListModalConfig({ title, filter: 'learned', cardIds: list.map(c => c.id) })}
                     onPracticeCards={(list) => { if (list.length) openStudy(list, true); }}
@@ -467,7 +493,8 @@ export default function App() {
                         <StudyContainer
                             key={studySessionKey}
                             cards={studyQueue}
-                            onComplete={() => setView(ViewState.Dashboard)}
+                            onComplete={stepEnded}
+                            nextLabel={flow ? tr('Дальше по занятию', 'Continue today\'s session') : undefined}
                             onUpdateCard={(updated) => setCards(prev => prev.map(c => c.id === updated.id ? updated : c))}
                             onProgress={recordReviewProgress}
                             onReviewed={(event) => { plan.recordReview(event); reviewHistory.add(event); }}
@@ -602,7 +629,7 @@ export default function App() {
                             markedKnown={frequencyProgress.knownKeys}
                             level={plan.settings.level}
                             userId={session?.user.id}
-                            onBack={() => { setViewingStory(null); setView(ViewState.StoryList); }}
+                            onBack={() => { setViewingStory(null); if (flow && !viewingStory) stepEnded(); else setView(ViewState.StoryList); }}
                             onNext={() => {
                                 const series = viewingStory ? !!viewingStory.data?.series : !!storyRequest?.series;
                                 if (series) quickStory(); else { setViewingStory(null); setShowStoryConfig(true); }
