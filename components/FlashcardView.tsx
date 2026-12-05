@@ -212,7 +212,8 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
 
     // Generated examples by level; lines from video lessons are shown separately and never take a level slot
     const levelExamples = useMemo(() => card.examples.filter(ex => !ex.source), [card.examples]);
-    const videoExamples = useMemo(() => card.examples.filter(ex => ex.source), [card.examples]);
+    // Lines from stories only: video-lesson lines (often the teacher's English) took space without helping
+    const videoExamples = useMemo(() => card.examples.filter(ex => ex.source && !ex.source.url && !ex.source.lessonId), [card.examples]);
     const [showFullVideo, setShowFullVideo] = useState(false);
 
     // Level tabs only for the levels this card has (new cards: A1 + B1, older ones: A1–B2)
@@ -466,10 +467,10 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
                                 )}
                             </div>
 
-                            {/* Lines from video lessons — separate from the level examples */}
+                            {/* Lines from stories — separate from the level examples */}
                             {videoExamples.length > 0 && (
                                 <div>
-                                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-2 tracking-wider">{videoExamples.every(ex => !ex.source?.url && !ex.source?.lessonId) ? tr('📖 Из истории', '📖 From a story') : tr('🎬 Из видео', '🎬 From a video')}</h4>
+                                    <h4 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-2 tracking-wider">{tr('📖 Из истории', '📖 From a story')}</h4>
                                     {videoExamples.map((ex, i) => {
                                         const long = ex.sentence.length > 220;
                                         return (
@@ -483,9 +484,6 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
                                                 {ex.translation && <p className="mt-1 text-slate-500 dark:text-slate-400 text-sm">{ex.translation}</p>}
                                                 <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                                                     {ex.source?.title ? <>«{ex.source.title}»</> : null}
-                                                    {ex.source?.url && (
-                                                        <a href={ex.source.url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="ml-2 font-bold text-rose-600 hover:underline dark:text-rose-300">{tr('▶ смотреть момент', '▶ watch the moment')}</a>
-                                                    )}
                                                 </p>
                                             </div>
                                         );
