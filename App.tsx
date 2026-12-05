@@ -36,6 +36,8 @@ import { FREQUENCY_FOLDER_NAME } from './domain/frequencyDictionary';
 import { tr } from './lib/i18n';
 import { useUiLanguage } from './hooks/useUiLanguage';
 import { useBackHandler } from './lib/backStack';
+import { describeAiError } from './services/client';
+import { clearCreationJob, setCreationSink, useCreationJob } from './lib/creationJob';
 const StudyContainer = lazy(() => import('./components/StudyContainer'));
 const Creator = lazy(() => import('./components/Creator'));
 const StoryView = lazy(() => import('./components/StoryView'));
@@ -296,11 +298,28 @@ export default function App() {
 
     // Cards just made in «Создать»: offer to study them right away
     const [justCreated, setJustCreated] = useState<Flashcard[]>([]);
-    const onCardsCreated = async (newCards: Flashcard[]) => {
-        await addCards(newCards);
-        setJustCreated(newCards);
-        setView(ViewState.Dashboard);
-    };
+    // Background creation: each finished card is added and saved right away
+    const creation = useCreationJob();
+    const addCardsRef = useRef(addCards);
+    addCardsRef.current = addCards;
+    useEffect(() => {
+        setCreationSink(card => addCardsRef.current([card]));
+        return () => setCreationSink(null);
+    }, []);
+    useEffect(() => {
+        if (!creation?.finished) return;
+        if (creation.error) notifyError(describeAiError(creation.error, tr('Ошибка при генерации. Готовые карточки сохранены.', 'Something went wrong while generating. The finished cards are saved.')), 8000);
+        if (creation.created.length > 0) setJustCreated(creation.created);
+        clearCreationJob();
+        setView(v => (v === ViewState.Create ? ViewState.Dashboard : v));
+    }, [creation]);
+    // Leaving the page while cards are being made would stop it
+    useEffect(() => {
+        if (!creation || creation.finished) return;
+        const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [!creation || creation.finished]);
     const studyJustCreated = () => {
         const ids = new Set(justCreated.map(c => c.id));
         const fresh = cards.filter(c => ids.has(c.id));
@@ -396,7 +415,16 @@ export default function App() {
                 dueCount={dueCount}
                 onShowHelp={() => setShowOnboarding(true)}
             >
-                {view === ViewState.Dashboard && justCreated.length > 0 && (
+                {creation && !creation.finished && view !== ViewState.Create && (
+                    <button onClick={() => setView(ViewState.Create)} className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-emerald-200 bg-white px-4 py-3 text-left shadow-xl dark:border-emerald-800 dark:bg-slate-800 md:bottom-6 md:left-auto md:right-6 md:mx-0 md:w-80">
+                        <span className="h-5 w-5 flex-shrink-0 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+                        <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-bold text-slate-800 dark:text-white">{tr('Создаём карточки', 'Creating cards')} {creation.done}/{creation.total}</span>
+                            <span className="block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><span className="block h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(creation.done / Math.max(creation.total, 1)) * 100}%` }} /></span>
+                        </span>
+                    </button>
+                )}
+                {view !== ViewState.Study && view !== ViewState.Create && justCreated.length > 0 && (
                     <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-40 mx-auto max-w-md rounded-2xl border border-emerald-200 bg-white p-4 shadow-2xl dark:border-emerald-800 dark:bg-slate-800 md:bottom-6 md:left-auto md:right-6 md:mx-0">
                         <div className="flex items-start gap-3">
                             <span className="text-2xl">✅</span>
@@ -455,7 +483,6 @@ export default function App() {
                     <div className="w-full h-full md:h-[85vh] md:max-w-4xl bg-white dark:bg-slate-800 md:rounded-2xl md:shadow-2xl md:border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col">
                         <Suspense fallback={<ScreenFallback className="h-full flex items-center justify-center p-4" />}>
                             <Creator
-                                onCardsCreated={onCardsCreated}
                                 onCancel={() => setView(ViewState.Dashboard)}
                                 folders={folders}
                                 onCreateFolder={(newFolder) => setFolders(prev => [...prev, newFolder])}
