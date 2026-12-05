@@ -4,6 +4,7 @@ import {
 } from '../domain/dailyPlan';
 import { CheckCircleIcon, SettingsIcon, TargetIcon } from './Icons';
 import { RouteStep, nextStep, routeDone } from '../domain/todayRoute';
+import { flowSteps } from './FlowGate';
 import { CEFR_LEVELS, CefrLevel } from '../domain/reviewExercise';
 
 import { tr } from '../lib/i18n';
@@ -14,6 +15,7 @@ interface Props {
     onStart: () => void;
     steps: RouteStep[];
     onStep: (step: RouteStep) => void;
+    onStartFlow: () => void;
     onMorePhrases: () => void;
 }
 
@@ -33,12 +35,14 @@ const STEP_ICONS: Record<RouteStep['id'], string> = { reviews: '🔁', new: '✨
  * «Занятие на сегодня»: today's route (reviews → new words → phrases → verbs) with one main button
  * that always leads to the next step.
  */
-const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings, onStart, steps, onStep, onMorePhrases }) => {
+const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings, onStart, steps, onStep, onStartFlow, onMorePhrases }) => {
     const [showSettings, setShowSettings] = useState(false);
     const next = nextStep(steps);
     const done = routeDone(steps);
     const started = steps.some(s => s.done) || summary.reviewsDone + summary.newDone > 0;
     // Sum of every remaining step shown in the list (optional ones too), so it matches what the learner sees
+    const counted = flowSteps(steps);
+    const stepNo = next ? counted.findIndex(s => s.id === next.id) + 1 : 0;
     const minutesLeft = steps.filter(s => !s.done && !s.skipped).reduce((m, s) => m + s.minutes, 0);
 
     return (
@@ -130,15 +134,19 @@ const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings,
                     </div>
                 </div>
             ) : (
-                <button onClick={() => next && onStep(next)} className="mt-4 flex w-full items-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-left font-bold text-white shadow-lg transition-colors hover:bg-emerald-700">
+                <button onClick={onStartFlow} className="mt-4 flex min-h-[4rem] w-full items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-left font-bold text-white shadow-lg transition-colors hover:bg-emerald-700">
                     <span className="min-w-0 flex-1 leading-tight">
-                        <span className="block text-[11px] font-semibold uppercase tracking-wider text-emerald-100">{started ? tr('Продолжить', 'Continue') : tr('Начать', 'Start')}</span>
-                        <span className="block">{next!.title}</span>
+                        <span className="block text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
+                            {started ? tr('Продолжить', 'Continue') : tr('Начать', 'Start')}{stepNo > 0 ? tr(` · шаг ${stepNo} из ${counted.length}`, ` · step ${stepNo} of ${counted.length}`) : ''}
+                        </span>
+                        <span className="block text-xl">{tr('Заниматься', 'Study')}</span>
+                        <span className="block truncate text-xs font-medium text-emerald-100">{next!.title}</span>
                     </span>
                     {minutesLeft > 0 && <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold">~{minutesLeft} {tr('мин', 'min')}</span>}
                     <span className="hidden flex-shrink-0 text-xl leading-none min-[400px]:inline">→</span>
                 </button>
             )}
+            {!done && <p className="mt-2 text-center text-[11px] text-slate-400">{tr('После каждого шага сразу откроется следующий. Можно и по отдельности — нажмите на шаг в списке.', 'After each step the next one opens right away. You can also tap any step in the list.')}</p>}
             {summary.backlogBeyondLimit > 0 && !done && (
                 <p className="mt-2 text-center text-[11px] text-slate-400">{tr('Ещё', 'Another')} {summary.backlogBeyondLimit} {tr('повторений подождут следующих дней — так завал разойдётся равномерно', 'reviews will wait for the next days — so the backlog spreads out evenly')}</p>
             )}

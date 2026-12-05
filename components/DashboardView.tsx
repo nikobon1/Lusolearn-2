@@ -49,6 +49,8 @@ interface DashboardProps {
     onStartPlan: () => void;
     routeSteps: RouteStep[];
     onRouteStep: (step: RouteStep) => void;
+    /** «Заниматься»: walk through all of today's steps */
+    onStartFlow: () => void;
     onStartChoice: (choice: StartChoice) => void;
     reviewRecords: ReviewRecord[];
     practiceEntries: PracticeEntry[];
@@ -75,7 +77,7 @@ type StudyModeId = 'practice' | 'conjugation' | 'phrases' | 'dialogue' | 'story'
 const DashboardView: React.FC<DashboardProps> = ({
     session, user, cards, setCards, folders, setFolders,
     setView, onStartStudy, onShowStudyConfig, onOpenList, onStudySingleCard,
-    planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartChoice, reviewRecords, practiceEntries, onShowCards, onPracticeCards, onStudyCards, studySeconds,
+    planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartFlow, onStartChoice, reviewRecords, practiceEntries, onShowCards, onPracticeCards, onStudyCards, studySeconds,
     theme, toggleTheme, section, onShowHelp, onLogout
 }) => {
     const [showAdd, setShowAdd] = useState(false);
@@ -375,7 +377,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                             </div>
                         )}
                         <DailyPlanWidget summary={planSummary} settings={planSettings} onChangeSettings={onChangePlanSettings} onStart={onStartPlan}
-                            steps={routeSteps} onStep={onRouteStep} onMorePhrases={() => { const p = routeSteps.find(s => s.id === 'phrases'); if (p) onRouteStep(p); }} />
+                            steps={routeSteps} onStep={onRouteStep} onStartFlow={onStartFlow} onMorePhrases={() => { const p = routeSteps.find(s => s.id === 'phrases'); if (p) onRouteStep(p); }} />
                 </div>
                 </div>
                 )}

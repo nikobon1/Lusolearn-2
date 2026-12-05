@@ -12,6 +12,8 @@ import { lang, tr } from '../lib/i18n';
 interface StudyContainerProps {
     cards: Flashcard[];
     onComplete: () => void;
+    /** «Дальше по занятию» instead of «На главную» (inside the «Заниматься» flow) */
+    nextLabel?: string;
     onUpdateCard: (card: Flashcard) => void;
     onProgress: (amount: number) => void;
     /** Called for every rating (daily progress + review log). */
@@ -55,7 +57,7 @@ const pluralCards = (n: number) => {
 };
 
 const StudyContainer: React.FC<StudyContainerProps> = ({
-    cards, onComplete, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = []
+    cards, onComplete, nextLabel, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = []
 }) => {
     const toItem = (card: Flashcard): QueueItem => ({ card, attempt: 0, stage: !showCardFirst && isNewCard(card) ? 'intro' : undefined });
     const [queue, setQueue] = useState<QueueItem[]>(() => cards.map(toItem));
@@ -239,7 +241,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                         </button>
                     )}
                     <button onClick={onComplete} className="flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600">
-                        <HomeIcon className="h-5 w-5" /> {tr('На главную', 'Home')}</button>
+                        {nextLabel ? <>{nextLabel} →</> : <><HomeIcon className="h-5 w-5" /> {tr('На главную', 'Home')}</>}</button>
                 </div>
             </div>
         );
@@ -264,7 +266,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                         onClick={onComplete}
                         className="flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700"
                     >
-                        <HomeIcon className="h-5 w-5" /> {tr('На главную', 'Home')}</button>
+                        {nextLabel ? <>{nextLabel} →</> : <><HomeIcon className="h-5 w-5" /> {tr('На главную', 'Home')}</>}</button>
                 </div>
             </div>
         );
