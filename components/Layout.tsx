@@ -25,14 +25,18 @@ const Layout: React.FC<LayoutProps> = ({ children, view, setView, user, dueCount
     useEffect(() => {
         const isField = (el: EventTarget | null) =>
             el instanceof HTMLElement && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button', 'submit'].includes((el as HTMLInputElement).type)));
-        const onIn = (e: FocusEvent) => { if (isField(e.target)) setTyping(true); };
-        const onOut = (e: FocusEvent) => { if (isField(e.target)) setTyping(false); };
-        document.addEventListener('focusin', onIn);
+        // Only when the on-screen keyboard is really open: a field can be focused without it (autofocus in a card)
+        const vv = window.visualViewport;
+        const keyboardOpen = () => !vv || window.innerHeight - vv.height > 150;
+        const update = () => { const el = document.activeElement; setTyping(isField(el) && keyboardOpen()); };
+        const onOut = () => setTimeout(update, 0);
+        document.addEventListener('focusin', update);
         document.addEventListener('focusout', onOut);
-        return () => { document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut); };
+        vv?.addEventListener('resize', update);
+        return () => { document.removeEventListener('focusin', update); document.removeEventListener('focusout', onOut); vv?.removeEventListener('resize', update); };
     }, []);
-    // During a study session the card has its own Home button — the bottom bar only takes space
-    const hideBottomBar = typing || view === ViewState.Study;
+    // The tabs stay visible everywhere (also in cards) — only an open keyboard hides them
+    const hideBottomBar = typing;
     const activeTab = tabOf(view);
 
     return (
