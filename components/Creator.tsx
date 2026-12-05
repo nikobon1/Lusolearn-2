@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { LoaderIcon, CameraIcon, PlusIcon, SparklesIcon, BrainIcon } from './Icons';
 import { extractVocabulary } from '../services/geminiService';
 import { buildFlashcard } from '../services/cardFactory';
-import { describeAiError } from '../services/client';
+import { describeAiError, isAiAccountError } from '../services/client';
+import { isCreating, startCreationJob, useCreationJob } from '../lib/creationJob';
 import { Flashcard, VocabularyItem, Folder } from '../types';
 import { notifyError } from '../lib/notifications';
 
@@ -54,7 +55,6 @@ const TRIVIA_FACTS = [
 ];
 
 interface Props {
-    onCardsCreated: (cards: Flashcard[]) => void;
     onCancel: () => void;
     folders: Folder[];
     onCreateFolder?: (folder: Folder) => void;
@@ -65,10 +65,12 @@ interface Props {
 
 const MAX_WORDS = 50;
 
-const Creator: React.FC<Props> = ({ onCardsCreated, onCancel, folders, onCreateFolder, cards = [], knownKeys }) => {
+const Creator: React.FC<Props> = ({ onCancel, folders, onCreateFolder, cards = [], knownKeys }) => {
+    const job = useCreationJob();
     const ranks = useFrequencyRanks();
     const [skippedKnown, setSkippedKnown] = useState(0);
-    const [step, setStep] = useState<'input' | 'selection' | 'generating'>('input');
+    // A creation already running in the background: show its progress
+    const [step, setStep] = useState<'input' | 'selection' | 'generating'>(() => (isCreating() ? 'generating' : 'input'));
     const [mode, setMode] = useState<'text' | 'image'>('text');
     const [textInput, setTextInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -208,10 +210,7 @@ const Creator: React.FC<Props> = ({ onCardsCreated, onCancel, folders, onCreateF
     };
 
     const handleGenerateCards = async () => {
-        if (selectedItems.size === 0) return;
-
-        setStep('generating');
-        setIsLoading(true);
+        if (selectedItems.size === 0 || isCreating()) return;
 
         // Create new folder if suggested by AI
         let finalFolderId = selectedFolderId;
@@ -225,39 +224,18 @@ const Creator: React.FC<Props> = ({ onCardsCreated, onCancel, folders, onCreateF
             finalFolderId = suggestedNewFolder.id;
         }
 
-        const newCards: Flashcard[] = [];
-        const indices = Array.from(selectedItems);
+        const items = Array.from(selectedItems).map(index => extractedItems[index]);
         const tags = tagsInput.split(',').map(t => t.trim()).filter(Boolean);
+        const actions = [tr('Рисуем иллюстрацию...', 'Drawing the picture...'), tr('Сочиняем примеры...', 'Writing examples...'), tr('Подбираем грамматику...', 'Adding grammar notes...'), tr('Записываем озвучку...', 'Recording audio...')];
 
-        try {
-            for (let i = 0; i < indices.length; i++) {
-                if (!isMounted.current) break;
-
-                const index = indices[i];
-                const item = extractedItems[index];
-
-                // Dynamic status update
-                const actions = [tr('Рисуем иллюстрацию...', 'Drawing the picture...'), tr('Сочиняем примеры...', 'Writing examples...'), tr('Подбираем грамматику...', 'Adding grammar notes...'), tr('Записываем озвучку...', 'Recording audio...')];
-                setLoadingStatus(`${actions[i % actions.length]} (${i + 1}/${indices.length})`);
-
-                const card = await buildFlashcard(item.word, item.translation, { folderIds: [finalFolderId], tags });
-                newCards.push(card);
-            }
-
-            if (isMounted.current) {
-                onCardsCreated(newCards);
-            }
-        } catch (error) {
-            console.error(error);
-            notifyError(describeAiError(error, tr('Ошибка при генерации. Часть карточек могла быть не сохранена.', 'Something went wrong while generating. Some cards may not have been saved.')), 8000);
-            if (newCards.length > 0 && isMounted.current) {
-                onCardsCreated(newCards);
-            } else if (isMounted.current) {
-                setStep('selection');
-            }
-        } finally {
-            if (isMounted.current) setIsLoading(false);
-        }
+        // Runs in the background: the learner may leave this screen; every card is saved as soon as it's ready
+        startCreationJob(
+            items,
+            item => buildFlashcard(item.word, item.translation, { folderIds: [finalFolderId], tags }),
+            (i, total) => `${actions[i % actions.length]} (${Math.min(i + 1, total)}/${total})`,
+            isAiAccountError,
+        );
+        setStep('generating');
     };
 
     // Progress percentage
@@ -449,8 +427,9 @@ const Creator: React.FC<Props> = ({ onCardsCreated, onCancel, folders, onCreateF
                         </div>
 
                         {/* Status Text */}
-                        <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-2">{loadingStatus}</h3>
-                        <p className="text-slate-400 dark:text-slate-500 text-sm mb-8">{tr('ИИ создает контент для вас...', 'The AI is creating content for you...')}</p>
+                        <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-2">{step === 'generating' && job ? job.status : loadingStatus}</h3>
+                        <p className="text-slate-400 dark:text-slate-500 text-sm mb-2">{tr('ИИ создает контент для вас...', 'The AI is creating content for you...')}</p>
+                        <p className="mb-8 max-w-sm text-center text-xs text-emerald-600 dark:text-emerald-400">{tr('Можно уйти в другой раздел — карточки создаются в фоне и сохраняются по одной.', 'You can go to another section — cards are made in the background and saved one by one.')}</p>
 
                         {/* Trivia Card */}
                         <div className="w-full max-w-sm bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800 rounded-2xl p-6 relative overflow-hidden animate-in fade-in slide-in-from-bottom duration-700">
