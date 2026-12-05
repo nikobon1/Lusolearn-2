@@ -1,4 +1,6 @@
-import { generateContent, callWithRetry } from "./client";
+import { generateContent, callWithRetry, isDailyQuotaError } from "./client";
+import { notifyInfo } from "../lib/notifications";
+import { tr } from "../lib/i18n";
 import { findGlobalAudio, saveGlobalAudio } from "./supabase";
 import { prefixedHash } from "../lib/hash";
 import { env } from "../config/env";
@@ -176,7 +178,8 @@ export const loadAudio = async (text: string, source?: string): Promise<AudioBuf
     return promise;
 };
 
-export const playAudio = async (textOrSource: string, rate: number = 1.0) => {
+/** `stored` — the card's own recording of this text (base64/URL), used at normal speed */
+export const playAudio = async (textOrSource: string, rate: number = 1.0, stored?: string) => {
     console.log(`🔊🔊🔊 [NEW AUDIO CODE] playAudio called! Text: "${textOrSource.substring(0, 30)}...", Rate: ${rate}`);
 
     // Determine if input is URL, base64, or plain text.
@@ -188,7 +191,7 @@ export const playAudio = async (textOrSource: string, rate: number = 1.0) => {
     // For direct audio sources (base64/URL) use hash as key to avoid huge cache keys.
     const isDirectSource = isBase64 || isUrl;
     const key = isDirectSource ? prefixedHash(textOrSource, 'h') : textOrSource;
-    const source = isDirectSource ? textOrSource : undefined;
+    const source = isDirectSource ? textOrSource : stored;
 
     try {
         const ctx = getAudioContext();
@@ -214,7 +217,14 @@ export const playAudio = async (textOrSource: string, rate: number = 1.0) => {
 
     } catch (e) {
         console.error("[Audio] Playback failed:", e);
+        explainSilence();
     }
+};
+
+/** Preload only what is already recorded (shared audio base) — generating every example ahead burned the daily voice limit */
+export const preloadCachedAudio = (text: string) => {
+    if (bufferCache.has(text)) return;
+    findGlobalAudio(text).then(url => { if (url) preloadAudio(text, url); }).catch(() => undefined);
 };
 
 export const preloadAudio = (text: string, source?: string) => {
@@ -268,6 +278,7 @@ export const generateAudio = async (text: string, mode: 'card' | 'story' = 'card
 
     console.log(`[Gemini TTS] Generating audio for: "${text.substring(0, 30)}..."`);
 
+    if (ttsLimitReached) throw new Error('TTS daily limit reached (per day)');
     try {
         const response = await callWithRetry(() => generateContent({
             model: env.geminiTtsModel,
@@ -291,10 +302,23 @@ export const generateAudio = async (text: string, mode: 'card' | 'story' = 'card
 
         throw new Error("No audio generated");
     } catch (error) {
+        if (isDailyQuotaError(error)) ttsLimitReached = true;
         console.error('[Gemini TTS] Error:', error);
         throw error;
     }
 };
+
+/** The voice model's daily limit is used up — don't ask again in this session (it resets the next day) */
+let ttsLimitReached = false;
+let limitNoticeShown = false;
+/** Say once why 🔊 is silent instead of failing quietly */
+const explainSilence = () => {
+    if (!ttsLimitReached || limitNoticeShown) return;
+    limitNoticeShown = true;
+    notifyInfo(tr('Лимит новой озвучки на сегодня исчерпан — уже записанные слова и фразы звучат, остальные появятся завтра.', 'Today\'s limit for new audio is used up — recorded words and phrases still play, the rest will be back tomorrow.'), 7000);
+};
+
+
 
 // ---------- Sequential playback (story read-aloud with highlighting) ----------
 
@@ -313,8 +337,13 @@ export const playAndWait = async (text: string, rate = 1.0): Promise<void> => {
     const pace = paceForRate(rate);
     let buffer: AudioBuffer;
     let playRate = pace ? 1 : rate;
-    try { buffer = await loadAudio(paceKey(text, pace)); }
-    catch (e) { if (!pace) throw e; buffer = await loadAudio(text); playRate = rate; }
+    try {
+        try { buffer = await loadAudio(paceKey(text, pace)); }
+        catch (e) { if (!pace) throw e; buffer = await loadAudio(text); playRate = rate; }
+    } catch (e) {
+        explainSilence();
+        throw e;
+    }
     stopAudio();
     await new Promise<void>(resolve => {
         const node = ctx.createBufferSource();
