@@ -80,3 +80,10 @@ export const updateFlashcardTags = async (cardId: string, tags: string[]) => {
         .update({ tags })
         .eq('id', cardId);
 };
+
+export const updateFlashcardExamples = async (cardId: string, examples: Flashcard['examples']) => {
+    return supabase
+        .from('flashcards')
+        .update({ examples })
+        .eq('id', cardId);
+};

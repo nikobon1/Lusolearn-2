@@ -1,10 +1,12 @@
 import { GoogleGenAI } from "@google/genai";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { normalizeTerm, senseKey, senseWords } from "../shared/wordKeys.js";
-import { buildCardDetailsRequest } from "../shared/cardDetailsSpec.js";
+import { buildCardDetailsRequest, buildMissingExamplesRequest, missingExampleLevels, EXAMPLE_LEVELS } from "../shared/cardDetailsSpec.js";
 
 /**
  * POST /api/word  { term, translation, lang }  (lang: 'ru' | 'en' — language of the translation and explanations)
+ *      { action: 'fill', term, translation, lang, examples } — adds example sentences for missing levels
+ *      (A1–B2); the shared entry is completed too, so everyone gets the full set.
  * Shared word entries: returns an existing entry for this word+meaning, or generates one with
  * Gemini and saves it for everyone. Reading uses the public (anon) key; saving needs
  * SUPABASE_SERVICE_ROLE_KEY — without it the card is generated but not shared.
@@ -67,13 +69,36 @@ const pickEntry = (rows: EntryRow[], sense: string, translation: string): EntryR
     return undefined;
 };
 
+
+const levelOrder = (ex: any) => { const i = (EXAMPLE_LEVELS as readonly string[]).indexOf(ex?.level); return i < 0 ? 99 : i; };
+
+/** Generates examples for the levels `examples` lacks; returns the merged list (or the same list if complete). */
+const fillExamples = async (apiKey: string, term: string, translation: string, lang: 'ru' | 'en', examples: any[]): Promise<{ examples: any[]; added: number }> => {
+    const levels = missingExampleLevels(examples);
+    if (levels.length === 0) return { examples, added: 0 };
+    const request = buildMissingExamplesRequest(term, translation, levels, examples.filter(e => !e?.source), lang === 'en' ? 'English' : 'Russian');
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({ model: request.model, contents: request.contents as any, config: request.config as any });
+    const generated = cleanExamples(JSON.parse(response.text || '[]')).filter((e: any) => levels.includes(e.level) && e.sentence);
+    const seen = new Set<string>();
+    const fresh = generated.filter((e: any) => !seen.has(e.level) && seen.add(e.level));
+    const merged = [...examples, ...fresh].sort((a, b) => Number(!!a?.source) - Number(!!b?.source) || levelOrder(a) - levelOrder(b));
+    return { examples: merged, added: fresh.length };
+};
+
+const saveEntryExamples = async (id: string, examples: any[]) => {
+    if (!SERVICE_KEY) return;
+    const { error } = await client(SERVICE_KEY).from('word_entries').update({ examples }).eq('id', id);
+    if (error) console.error('[word] examples update failed', error);
+};
+
 export default async function handler(req: any, res: any) {
     if (req.method !== 'POST') {
         res.status(405).json({ error: 'Method not allowed' });
         return;
     }
 
-    let body: { term?: unknown; translation?: unknown; lang?: unknown };
+    let body: { term?: unknown; translation?: unknown; lang?: unknown; action?: unknown; examples?: unknown };
     try {
         body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     } catch {
@@ -95,6 +120,32 @@ export default async function handler(req: any, res: any) {
         return;
     }
 
+    // Fill missing example levels of an existing card (and of the shared entry)
+    if (body.action === 'fill') {
+        const apiKey = process.env.GEMINI_API_KEY;
+        if (!apiKey) { res.status(500).json({ error: '[server] Missing GEMINI_API_KEY' }); return; }
+        try {
+            let entry: EntryRow | undefined;
+            const { data } = await client(ANON_KEY).from('word_entries').select('*').eq('term_key', termKey).eq('lang', lang).limit(20);
+            if (data) entry = pickEntry(data as EntryRow[], sense, translation);
+            const cardExamples = cleanExamples(body.examples);
+            // Complete the shared entry first, then give the card the levels it lacks
+            let entryExamples = entry ? cleanExamples(entry.examples) : [];
+            if (entry && entryExamples.length) {
+                const filled = await fillExamples(apiKey, term, translation, lang, entryExamples);
+                if (filled.added) { entryExamples = filled.examples; await saveEntryExamples(entry.id, entryExamples); }
+            }
+            const cardLevels = missingExampleLevels(cardExamples);
+            const fromEntry = entryExamples.filter((e: any) => !e.source && cardLevels.includes(e.level));
+            let examples = [...cardExamples, ...fromEntry].sort((a, b) => Number(!!a?.source) - Number(!!b?.source) || levelOrder(a) - levelOrder(b));
+            if (missingExampleLevels(examples).length) examples = (await fillExamples(apiKey, term, translation, lang, examples)).examples;
+            res.status(200).json({ examples });
+        } catch (error: any) {
+            res.status(error?.status || 500).json({ error: error?.message || 'Fill failed' });
+        }
+        return;
+    }
+
     // 1. Look up a shared entry
     try {
         const { data, error } = await client(ANON_KEY)
@@ -106,7 +157,16 @@ export default async function handler(req: any, res: any) {
         if (!error && data) {
             const hit = pickEntry(data as EntryRow[], sense, translation);
             if (hit && Array.isArray(hit.examples) && hit.examples.length > 0) {
-                res.status(200).json({ details: toDetails(hit), entryId: hit.id, cached: true, saved: true });
+                const details = toDetails(hit);
+                // Entries made while cards had only 2 examples: complete them on the way
+                const apiKey = process.env.GEMINI_API_KEY;
+                if (apiKey && missingExampleLevels(details.examples).length) {
+                    try {
+                        const filled = await fillExamples(apiKey, term, translation, lang, details.examples);
+                        if (filled.added) { details.examples = filled.examples; await saveEntryExamples(hit.id, filled.examples); }
+                    } catch (e) { console.error('[word] fill on lookup failed', e); }
+                }
+                res.status(200).json({ details, entryId: hit.id, cached: true, saved: true });
                 return;
             }
         }

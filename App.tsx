@@ -36,6 +36,7 @@ import { FREQUENCY_FOLDER_NAME } from './domain/frequencyDictionary';
 import { tr } from './lib/i18n';
 import { useUiLanguage } from './hooks/useUiLanguage';
 import { useBackHandler } from './lib/backStack';
+import { useExampleBackfill } from './hooks/useExampleBackfill';
 import { describeAiError } from './services/client';
 import { clearCreationJob, setCreationSink, useCreationJob } from './lib/creationJob';
 const StudyContainer = lazy(() => import('./components/StudyContainer'));
@@ -144,6 +145,9 @@ export default function App() {
     const [onboardingChecked, setOnboardingChecked] = useState(false);
     // Decide only after this account's cards have actually been loaded (not in the gap before fetching starts)
     const accountKey = session ? session.user.id : offlineMode ? 'offline' : null;
+    // Cards made with only 2 examples get the missing A2/B2 ones in the background
+    useExampleBackfill(cards, setCards, session?.user.id, !loading && !!accountKey && loadedFor === accountKey);
+
     useEffect(() => {
         if (loading || onboardingChecked || !accountKey || loadedFor !== accountKey) return;
         setOnboardingChecked(true);
