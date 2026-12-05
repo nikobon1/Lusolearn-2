@@ -9,6 +9,7 @@ import type { PracticeEntry } from '../domain/practiceLog';
 import { useFrequencyProgress } from '../hooks/useFrequencyProgress';
 import { PlanSettings, PlanSummary, sortNewCards } from '../domain/dailyPlan';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
+import { normalizeTerm } from '../shared/wordKeys';
 import { Session } from '@supabase/supabase-js';
 import { Flashcard, UserProfile, Folder, ViewState } from '../types';
 import { suggestSmartSorting, SmartSortSuggestion } from '../services/geminiService';
@@ -100,7 +101,14 @@ const DashboardView: React.FC<DashboardProps> = ({
     const name = session && session.user.email !== 'offline@demo.com'
         ? firstName(session.user.user_metadata?.full_name || session.user.user_metadata?.name)
         : '';
-    const [cardSortMode, setCardSortMode] = useState<'newest' | 'oldest' | 'alpha' | 'due'>('newest');
+    type CardSort = 'newest' | 'oldest' | 'alpha' | 'due' | 'frequency';
+    const [cardSortMode, setCardSortMode] = useState<CardSort>(() => {
+        try { return (localStorage.getItem('luso_words_sort') as CardSort) || 'newest'; } catch { return 'newest'; }
+    });
+    useEffect(() => { try { localStorage.setItem('luso_words_sort', cardSortMode); } catch { /* ignore */ } }, [cardSortMode]);
+    const ranks = useFrequencyRanks();
+    /** Place in the frequency list (1 = most common); words outside it — Infinity */
+    const rankOf = (c: Flashcard) => ranks?.get(normalizeTerm(c.originalTerm)) ?? Infinity;
     const [isShuffled, setIsShuffled] = useState(false);
     const [shuffleSeed, setShuffleSeed] = useState(0);
     const [visibleCount, setVisibleCount] = useState(Number.MAX_SAFE_INTEGER);
@@ -173,12 +181,14 @@ const DashboardView: React.FC<DashboardProps> = ({
             sorted.sort((a, b) => a.originalTerm.localeCompare(b.originalTerm, 'pt'));
         } else if (cardSortMode === 'due') {
             sorted.sort((a, b) => a.nextReviewDate - b.nextReviewDate);
+        } else if (cardSortMode === 'frequency') {
+            sorted.sort((a, b) => (rankOf(a) - rankOf(b)) || (b.createdAt - a.createdAt));
         } else {
             sorted.sort((a, b) => b.createdAt - a.createdAt);
         }
 
         return sorted;
-    }, [scopedCards, statusFilter, cardSortMode, isShuffled, shuffleSeed]);
+    }, [scopedCards, statusFilter, cardSortMode, isShuffled, shuffleSeed, ranks]);
 
     useEffect(() => {
         setVisibleCount(Number.MAX_SAFE_INTEGER);
@@ -201,7 +211,6 @@ const DashboardView: React.FC<DashboardProps> = ({
     const hasMoreCards = visibleCount < filteredCards.length;
     const practiceableCount = useMemo(() => activeCards(filteredCards).length, [filteredCards]);
     // New words of the current folder / filter, oldest first — «Учить новые» studies them for real
-    const ranks = useFrequencyRanks();
     // «Недавние»: the latest added first; otherwise the plan's order (by frequency by default)
     const newInScope = useMemo(() => {
         const fresh = activeCards(filteredCards).filter(c => c.interval === 0);
@@ -497,13 +506,14 @@ const DashboardView: React.FC<DashboardProps> = ({
 
                                     <select
                                         value={cardSortMode}
-                                        onChange={e => { setCardSortMode(e.target.value as 'newest' | 'oldest' | 'alpha' | 'due'); setIsShuffled(false); }}
+                                        onChange={e => { setCardSortMode(e.target.value as CardSort); setIsShuffled(false); }}
                                         className="rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-100 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 dark:focus:border-emerald-500 dark:focus:ring-emerald-900/40"
                                     >
                                         <option value="newest">{tr('Сначала новые', 'Newest first')}</option>
                                         <option value="oldest">{tr('Сначала старые', 'Oldest first')}</option>
                                         <option value="alpha">{tr('По алфавиту', 'Alphabetical')}</option>
                                         <option value="due">{tr('По дате повтора', 'By review date')}</option>
+                                        <option value="frequency">{tr('По частоте (самые нужные)', 'By frequency (most useful)')}</option>
                                     </select>
                                 </div>
 
@@ -535,6 +545,9 @@ const DashboardView: React.FC<DashboardProps> = ({
                                                 </div>
                                             </div>
                                             <div className="mt-auto pt-2 border-t border-slate-50 dark:border-slate-700 flex gap-1">
+                                                {cardSortMode === 'frequency' && (rankOf(card) < Infinity
+                                                    ? <span title={tr('Место в частотном словаре', 'Rank in the frequency list')} className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${rankOf(card) <= 500 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>№{rankOf(card)}</span>
+                                                    : <span title={tr('Нет в топ-1650 частотных слов', 'Not in the top 1650 words')} className="text-[9px] px-1.5 py-0.5 rounded bg-slate-50 text-slate-400 dark:bg-slate-700/50">{tr('редкое', 'rare')}</span>)}
                                                 <span className={`text-[9px] px-1.5 py-0.5 rounded border ${card.interval > 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>{card.interval > 0 ? tr(`${card.interval}д`, `${card.interval}d`) : 'New'}</span>
                                             </div>
                                         </div>
