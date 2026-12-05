@@ -7,7 +7,8 @@ import StartChooser, { StartChoice } from './StartChooser';
 import type { ReviewRecord } from '../domain/stats';
 import type { PracticeEntry } from '../domain/practiceLog';
 import { useFrequencyProgress } from '../hooks/useFrequencyProgress';
-import { PlanSettings, PlanSummary } from '../domain/dailyPlan';
+import { PlanSettings, PlanSummary, sortNewCards } from '../domain/dailyPlan';
+import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { Session } from '@supabase/supabase-js';
 import { Flashcard, UserProfile, Folder, ViewState } from '../types';
 import { suggestSmartSorting, SmartSortSuggestion } from '../services/geminiService';
@@ -182,7 +183,8 @@ const DashboardView: React.FC<DashboardProps> = ({
     const hasMoreCards = visibleCount < filteredCards.length;
     const practiceableCount = useMemo(() => activeCards(filteredCards).length, [filteredCards]);
     // New words of the current folder / filter, oldest first — «Учить новые» studies them for real
-    const newInScope = useMemo(() => activeCards(filteredCards).filter(c => c.interval === 0).sort((a, b) => a.createdAt - b.createdAt), [filteredCards]);
+    const ranks = useFrequencyRanks();
+    const newInScope = useMemo(() => sortNewCards(activeCards(filteredCards).filter(c => c.interval === 0), planSettings.newOrder, ranks), [filteredCards, planSettings.newOrder, ranks]);
 
     // Folder Handlers
     const handleCreateFolder = async () => {

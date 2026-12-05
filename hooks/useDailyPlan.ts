@@ -4,6 +4,7 @@ import {
     DEFAULT_PLAN_SETTINGS, DailyProgress, PORTION_SIZE, PlanSettings, buildPlanQueue, summarizePlan,
 } from '../domain/dailyPlan';
 import { ReviewOutcome, ReviewRating } from '../domain/srs';
+import { useFrequencyRanks } from './useFrequencyRanks';
 import {
     fetchReviewLogsSince, fetchStudyPlanSettings, insertReviewLog, isMissingSchemaError, saveStudyPlanSettings,
 } from '../services/repositories/reviewLogRepository';
@@ -232,10 +233,13 @@ export const useDailyPlan = (cards: Flashcard[], userId?: string) => {
         });
     }, [online, userId]);
 
+    // Frequency ranks: new words go from the most common ones (setting «Порядок новых слов»)
+    const ranks = useFrequencyRanks();
+
     /** Rest of today's plan, excluding cards already in the session. */
     const getQueue = useCallback(
-        (exclude: Set<string> = new Set()) => buildPlanQueue(cards, progressRef.current, state.settings, exclude),
-        [cards, state.settings]
+        (exclude: Set<string> = new Set()) => buildPlanQueue(cards, progressRef.current, state.settings, exclude, 0, Date.now(), ranks),
+        [cards, state.settings, ranks]
     );
 
     /** An extra portion of due reviews beyond today's limit. */
