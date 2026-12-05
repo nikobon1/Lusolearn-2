@@ -207,6 +207,10 @@ const DashboardView: React.FC<DashboardProps> = ({
         const fresh = activeCards(filteredCards).filter(c => c.interval === 0);
         return statusFilter === 'recent' ? [...fresh].sort((a, b) => b.createdAt - a.createdAt) : sortNewCards(fresh, planSettings.newOrder, ranks);
     }, [filteredCards, planSettings.newOrder, ranks, statusFilter]);
+    // Due reviews of this list (real reviews — they belong to the schedule anyway)
+    const dueInScope = useMemo(() => activeCards(filteredCards).filter(c => c.interval > 0 && c.nextReviewDate <= Date.now()).sort((a, b) => a.nextReviewDate - b.nextReviewDate), [filteredCards]);
+    /** «Учить эти слова»: reviews that are due first, then the new words (intro → quiz → schedule) */
+    const studyQueue = useMemo(() => [...dueInScope, ...newInScope], [dueInScope, newInScope]);
 
     // Folder Handlers
     const handleCreateFolder = async () => {
@@ -446,20 +450,6 @@ const DashboardView: React.FC<DashboardProps> = ({
                                     {activeFolderId !== 'all' && <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-1 rounded">{activeFolderId === 'default' ? tr('Без категории', 'Uncategorised') : folders.find(f => f.id === activeFolderId)?.name}</span>}
                                 </h3>
                                 <div className="flex flex-wrap gap-2">
-                                    {newInScope.length > 0 && (
-                                        <button onClick={() => onStudyCards(newInScope)}
-                                            title={tr('Выучить новые слова из этого списка: знакомство, проверка и расписание повторений', 'Learn the new words in this list: intro, a quick check and a review schedule')}
-                                            className="flex h-8 items-center gap-1 whitespace-nowrap rounded-full bg-amber-500 px-3 text-xs font-bold text-white hover:bg-amber-600">
-                                            {tr('✨ Учить новые ·', '✨ Learn new ·')} {newInScope.length}
-                                        </button>
-                                    )}
-                                    {practiceableCount > 0 && (
-                                        <button onClick={() => onPracticeCards(activeCards(filteredCards))}
-                                            title={tr('Свободная тренировка: прогнать эти слова вне плана, расписание повторений не меняется', 'Free practice: go through these words outside the plan — your review schedule doesn\'t change')}
-                                            className="flex h-8 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700">
-                                            {tr('▶ Тренировать ·', '▶ Practise ·')} {practiceableCount}
-                                        </button>
-                                    )}
                                     <button
                                         onClick={() => { setShuffleSeed(Date.now()); setIsShuffled(prev => !prev); }}
                                         className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${isShuffled ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600'}`}
@@ -473,6 +463,25 @@ const DashboardView: React.FC<DashboardProps> = ({
                                     )}
                                 </div>
                             </div>
+
+                            {(studyQueue.length > 0 || practiceableCount > 0) && (
+                                <div className="px-5 pt-4">
+                                    <button onClick={() => (studyQueue.length > 0 ? onStudyCards(studyQueue) : onPracticeCards(activeCards(filteredCards)))}
+                                        className="flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-base font-bold text-white shadow-sm hover:bg-emerald-700">
+                                        <span aria-hidden="true">▶</span> {tr('Учить эти слова ·', 'Study these words ·')} {studyQueue.length > 0 ? studyQueue.length : practiceableCount}
+                                    </button>
+                                    <p className="mt-1.5 text-center text-xs text-slate-500 dark:text-slate-400">
+                                        {studyQueue.length > 0
+                                            ? [newInScope.length > 0 && tr(`новых ${newInScope.length} — знакомство и проверка`, `${newInScope.length} new — intro and a quick check`), dueInScope.length > 0 && tr(`к повторению ${dueInScope.length}`, `${dueInScope.length} due for review`)].filter(Boolean).join(' · ')
+                                            : tr('Все уже выучены и не к повторению — свободная тренировка, расписание не меняется', 'All learned and not due — free practice, the schedule doesn\'t change')}
+                                    </p>
+                                    {studyQueue.length > 0 && practiceableCount > studyQueue.length && (
+                                        <button onClick={() => onPracticeCards(activeCards(filteredCards))} className="mx-auto mt-1 block rounded-lg px-2 py-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400">
+                                            {tr('или просто прогнать все', 'or just run through all')} {practiceableCount} {tr('без расписания', 'without the schedule')}
+                                        </button>
+                                    )}
+                                </div>
+                            )}
 
                             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700 space-y-3">
                                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
