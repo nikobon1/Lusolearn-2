@@ -108,6 +108,7 @@ const Onboarding: React.FC<Props> = ({ settings, hasCards, onChangeSettings, onF
             title: tr('Откуда берутся слова', 'Where the words come from'),
             body: (
                 <ul className="space-y-3">
+                    <li className="text-sm text-slate-600 dark:text-slate-300">{tr('Вкладка «Слова» → кнопка «＋ Добавить»:', 'The “Words” tab → the “＋ Add” button:')}</li>
                     <Point icon="🎯" title={tr('«С нуля»', '“From zero”')}>{tr('Самые частые слова португальского, по порядку и с уклоном в быт. Начните отсюда: первая 1000 слов покрывает большую часть обычной речи.', 'The most frequent Portuguese words, in order, with an everyday focus. Start here: the first 1,000 words cover most everyday speech.')}</Point>
                     <Point icon="➕" title={tr('«Создать»', '“Create”')}>{tr('Свои слова: услышали в магазине — добавили. Перевод, примеры и картинку приложение сделает само.', 'Your own words: heard something in a shop — add it. The app makes the translation, examples and picture for you.')}</Point>
                     <Point icon="🎬" title={tr('Видеоуроки', 'Video lessons')}>{tr('Вставьте расшифровку видео — получите слова из него с примерами из фильма.', 'Paste a video transcript — get its words with examples from the video.')}</Point>

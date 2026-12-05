@@ -117,7 +117,10 @@ export enum ViewState {
   Lessons = 'LESSONS',
   Conjugation = 'CONJUGATION',
   Phrases = 'PHRASES',
-  Dialogues = 'DIALOGUES'
+  Dialogues = 'DIALOGUES',
+  Words = 'WORDS',
+  Practice = 'PRACTICE',
+  Progress = 'PROGRESS'
 }
 
 export interface LessonItem {

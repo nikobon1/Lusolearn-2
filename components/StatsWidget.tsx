@@ -76,7 +76,8 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
     cards: allCards, user, records, practice, markedKnown, settings, onChangeSettings, onShowCards, onPracticeCards, onAddWords, studySeconds,
 }) => {
     const [open, setOpen] = useState(() => {
-        try { return localStorage.getItem('luso_stats_open') === '1'; } catch { return false; }
+        // Now that statistics have their own tab, open unless the user collapsed it
+        try { return localStorage.getItem('luso_stats_open') !== '0'; } catch { return true; }
     });
     const toggleOpen = () => setOpen(v => {
         try { localStorage.setItem('luso_stats_open', v ? '0' : '1'); } catch { /* ignore */ }
