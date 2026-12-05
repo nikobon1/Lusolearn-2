@@ -1,5 +1,6 @@
 import { generateContent, callWithRetry, isDailyQuotaError } from "./client";
-import { MODELS } from "../shared/models";
+import { notifyInfo } from "../lib/notifications";
+import { tr } from "../lib/i18n";
 import { findGlobalAudio, saveGlobalAudio } from "./supabase";
 import { prefixedHash } from "../lib/hash";
 import { env } from "../config/env";
@@ -216,7 +217,7 @@ export const playAudio = async (textOrSource: string, rate: number = 1.0, stored
 
     } catch (e) {
         console.error("[Audio] Playback failed:", e);
-        if (!isDirectSource) await speakWithDevice(textOrSource, rate);
+        explainSilence();
     }
 };
 
@@ -277,14 +278,10 @@ export const generateAudio = async (text: string, mode: 'card' | 'story' = 'card
 
     console.log(`[Gemini TTS] Generating audio for: "${text.substring(0, 30)}..."`);
 
-    // Main voice model first; when its daily limit is used up — the next one (separate quota)
-    const models = [env.geminiTtsModel, ...MODELS.ttsFallbacks].filter(m => !exhaustedTtsModels.has(m));
-    if (models.length === 0) throw new Error('TTS daily limit reached (per day) for every voice model');
-    let lastError: unknown;
-    for (const model of models) {
+    if (ttsLimitReached) throw new Error('TTS daily limit reached (per day)');
     try {
         const response = await callWithRetry(() => generateContent({
-            model,
+            model: env.geminiTtsModel,
             contents: { parts: [{ text: textWithInstruction }] },
             config: {
                 responseModalities: ["AUDIO"],
@@ -305,38 +302,23 @@ export const generateAudio = async (text: string, mode: 'card' | 'story' = 'card
 
         throw new Error("No audio generated");
     } catch (error) {
-        lastError = error;
-        if (isDailyQuotaError(error)) {
-            console.warn(`[Gemini TTS] Daily limit reached for ${model}, trying the next voice model`);
-            exhaustedTtsModels.add(model);
-            continue;
-        }
+        if (isDailyQuotaError(error)) ttsLimitReached = true;
         console.error('[Gemini TTS] Error:', error);
         throw error;
     }
-    }
-    throw lastError;
 };
 
-/** Voice models whose daily limit is used up in this session — not asked again until reload */
-const exhaustedTtsModels = new Set<string>();
+/** The voice model's daily limit is used up — don't ask again in this session (it resets the next day) */
+let ttsLimitReached = false;
+let limitNoticeShown = false;
+/** Say once why 🔊 is silent instead of failing quietly */
+const explainSilence = () => {
+    if (!ttsLimitReached || limitNoticeShown) return;
+    limitNoticeShown = true;
+    notifyInfo(tr('Лимит новой озвучки на сегодня исчерпан — уже записанные слова и фразы звучат, остальные появятся завтра.', 'Today\'s limit for new audio is used up — recorded words and phrases still play, the rest will be back tomorrow.'), 7000);
+};
 
-/** Last resort: the phone's own voice (pt-PT if installed) — so the 🔊 button never stays silent. */
-const speakWithDevice = (text: string, rate = 1): Promise<void> => new Promise(resolve => {
-    try {
-        const synth = window.speechSynthesis;
-        if (!synth) return resolve();
-        synth.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        const voices = synth.getVoices();
-        u.voice = voices.find(v => v.lang === 'pt-PT') || voices.find(v => v.lang.replace('_', '-').toLowerCase() === 'pt-pt') || voices.find(v => v.lang.toLowerCase().startsWith('pt')) || null;
-        u.lang = 'pt-PT';
-        u.rate = rate;
-        u.onend = () => resolve();
-        u.onerror = () => resolve();
-        synth.speak(u);
-    } catch { resolve(); }
-});
+
 
 // ---------- Sequential playback (story read-aloud with highlighting) ----------
 
@@ -358,8 +340,9 @@ export const playAndWait = async (text: string, rate = 1.0): Promise<void> => {
     try {
         try { buffer = await loadAudio(paceKey(text, pace)); }
         catch (e) { if (!pace) throw e; buffer = await loadAudio(text); playRate = rate; }
-    } catch {
-        return speakWithDevice(text, rate);
+    } catch (e) {
+        explainSilence();
+        throw e;
     }
     stopAudio();
     await new Promise<void>(resolve => {
