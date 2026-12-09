@@ -8,7 +8,7 @@ import PronunciationModal from './PronunciationModal';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../domain/frequencyDictionary';
 import { Exercise } from '../domain/reviewExercise';
-import { conjugate, Tense } from '../domain/conjugation';
+import { completeConjugation, Tense } from '../domain/conjugation';
 import ReviewFront, { AnswerResult } from './ReviewFront';
 import { describeAiError } from '../services/client';
 
@@ -116,15 +116,11 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
     const [conjugationTense, setConjugationTense] = useState<Tense>('presente');
     /**
      * Forms for the table: the card's own (from card details), and where a tense or a form is missing —
-     * some cards were saved with the present only — the built-in conjugator fills it in.
+     * some cards were saved with the present only — the built-in conjugator fills it in (completeConjugation).
      * Never throws: a missing tense used to blank the whole app.
      */
-    const conjugationForm = (tense: Tense, person: string): string => {
-        const own = (card.conjugation?.tenses as any)?.[tense]?.[person];
-        if (typeof own === 'string' && own.trim()) return own;
-        const verb = card.originalTerm.trim().replace(/-se$/, '').toLowerCase();
-        return (conjugate(verb) as any)?.[tense]?.[person] || '—';
-    };
+    const fullConjugation = useMemo(() => completeConjugation(card.originalTerm, card.conjugation), [card.originalTerm, card.conjugation]);
+    const conjugationForm = (tense: Tense, person: string): string => (fullConjugation?.tenses as any)?.[tense]?.[person] || '—';
 
     // Pronunciation Practice State
     const [showPronunciationMode, setShowPronunciationMode] = useState(false);

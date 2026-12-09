@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { normalizeTerm, senseKey, senseWords } from "../shared/wordKeys.js";
+import { completeConjugation } from "../domain/conjugation.js";
 import { buildCardDetailsRequest, buildMissingExamplesRequest, missingExampleLevels, EXAMPLE_LEVELS } from "../shared/cardDetailsSpec.js";
 
 /**
@@ -92,6 +93,13 @@ const saveEntryExamples = async (id: string, examples: any[]) => {
     if (error) console.error('[word] examples update failed', error);
 };
 
+/** Entries saved with part of the conjugation (the AI sometimes returned only the present): repaired once on lookup */
+const saveEntryConjugation = async (id: string, conjugation: unknown) => {
+    if (!SERVICE_KEY) return;
+    const { error } = await client(SERVICE_KEY).from('word_entries').update({ conjugation }).eq('id', id);
+    if (error) console.error('[word] conjugation update failed', error);
+};
+
 export default async function handler(req: any, res: any) {
     if (req.method !== 'POST') {
         res.status(405).json({ error: 'Method not allowed' });
@@ -158,6 +166,8 @@ export default async function handler(req: any, res: any) {
             const hit = pickEntry(data as EntryRow[], sense, translation);
             if (hit && Array.isArray(hit.examples) && hit.examples.length > 0) {
                 const details = toDetails(hit);
+                const fullConj = completeConjugation(hit.term, details.conjugation as any);
+                if (fullConj !== details.conjugation) { details.conjugation = fullConj as any; await saveEntryConjugation(hit.id, fullConj); }
                 // Entries made while cards had only 2 examples: complete them on the way
                 const apiKey = process.env.GEMINI_API_KEY;
                 if (apiKey && missingExampleLevels(details.examples).length) {
@@ -195,6 +205,7 @@ export default async function handler(req: any, res: any) {
         details.definition = clean(details.definition);
         details.grammarNotes = clean(details.grammarNotes);
         details.examples = cleanExamples(details.examples);
+        details.conjugation = completeConjugation(term, details.conjugation);
     } catch (error: any) {
         res.status(error?.status || 500).json({ error: error?.message || 'Generation failed' });
         return;
