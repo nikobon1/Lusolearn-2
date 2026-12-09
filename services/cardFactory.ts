@@ -1,5 +1,6 @@
 import { Difficulty, Example, Flashcard } from '../types';
 import { getWordDetails } from './wordEntries';
+import { completeConjugation } from '../domain/conjugation';
 import { getOrGenerateImage } from './images';
 import { isAiAccountError } from './client';
 import { buildImagePrompt, defaultScene } from '../shared/imageStyle';
@@ -60,7 +61,7 @@ export const buildFlashcard = async (
         definition: details.definition || 'Definition unavailable',
         examples: [...(extraExample ? [extraExample] : []), ...(details.examples || [])],
         grammarNotes: details.grammarNotes,
-        conjugation: details.conjugation,
+        conjugation: completeConjugation(word, details.conjugation),
         imageUrl,
         imagePrompt: visualPrompt,
         frequency: frequency ?? details.frequency,

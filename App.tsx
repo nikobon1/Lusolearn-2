@@ -411,7 +411,7 @@ export default function App() {
                 return;
             }
         }
-        notifySuccess(paused ? tr(`На паузе: ${updated.length}. Эти слова не будут попадаться в повторениях.`, `Paused: ${updated.length}. These words won't come up in reviews.`) : tr(`Возвращено в повторения: ${updated.length}`, `Back in reviews: ${updated.length}`));
+        notifySuccess(paused ? tr(`На паузе: ${updated.length}. Эти слова не будут попадаться в повторениях. Вернуть — «Слова» → ⏸.`, `Paused: ${updated.length}. These words won't come up in reviews. To bring back: Words → ⏸.`) : tr(`Возвращено в повторения: ${updated.length}`, `Back in reviews: ${updated.length}`));
     };
 
     const dueCount = planRemaining(plan.summary);
@@ -505,6 +505,7 @@ export default function App() {
                             showCardFirst={singleCardView}
                             distractorPool={cards}
                             userId={session?.user.id}
+                            onSetPaused={handleSetPaused}
                         />
                     </Suspense>
                 </div>
@@ -659,7 +660,7 @@ export default function App() {
             {listModalConfig && (
                 <div className="absolute inset-0 z-[60] bg-black/50 backdrop-blur-sm">
                     <Suspense fallback={<ScreenFallback className="h-full flex items-center justify-center" />}>
-                        <WordListModal title={listModalConfig?.title || ''} cards={listModalConfig.cardIds ? cards.filter(c => listModalConfig.cardIds!.includes(c.id)) : listModalConfig.filter === 'learned' ? cards.filter(c => c.interval > 0) : cards.filter(c => c.interval === 0)} onClose={() => setListModalConfig(null)} onCardClick={handleStudySingleCard} onSetPaused={handleSetPaused} />
+                        <WordListModal title={listModalConfig?.title || ''} cards={listModalConfig.cardIds ? cards.filter(c => listModalConfig.cardIds!.includes(c.id)) : listModalConfig.filter === 'learned' ? cards.filter(c => c.interval > 0) : cards.filter(c => c.interval === 0)} onClose={() => setListModalConfig(null)} onCardClick={handleStudySingleCard} onSetPaused={handleSetPaused} initialTab={listModalConfig.tab} />
                     </Suspense>
                 </div>
             )}

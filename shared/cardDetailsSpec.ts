@@ -41,7 +41,9 @@ export const buildCardDetailsRequest = (word: string, meaning?: string, explanat
                             perfeito: verbFormsSchema,
                             imperfeito: verbFormsSchema,
                             futuro: verbFormsSchema
-                        }
+                        },
+                        // all four: without this the AI sometimes returned the present alone
+                        required: ["presente", "perfeito", "imperfeito", "futuro"]
                     }
                 },
                 required: ["isVerb"]

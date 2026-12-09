@@ -12,12 +12,13 @@ interface WordListModalProps {
     onClose: () => void;
     onCardClick: (id: string) => void;
     onSetPaused?: (ids: string[], paused: boolean) => Promise<void>;
+    initialTab?: 'active' | 'paused';
 }
 
 type Tab = 'active' | 'paused';
 
-const WordListModal: React.FC<WordListModalProps> = ({ title, cards, onClose, onCardClick, onSetPaused }) => {
-    const [tab, setTab] = useState<Tab>('active');
+const WordListModal: React.FC<WordListModalProps> = ({ title, cards, onClose, onCardClick, onSetPaused, initialTab = 'active' }) => {
+    const [tab, setTab] = useState<Tab>(initialTab);
     const [selecting, setSelecting] = useState(false);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [busy, setBusy] = useState(false);

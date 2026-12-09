@@ -282,3 +282,67 @@ export const ruleHint = (infinitive: string, tense: Tense, person: Person): stri
     if (tense === 'perfeito' && person === 'nos' && group === 'ar') note = ' В Португалии с ударением: -ámos (в настоящем — -amos).';
     return `Правильный глагол на -${group}: ${ENDINGS[tense][group]}.${note}`;
 };
+
+const CLITIC: Record<Person, string> = { eu: 'me', tu: 'te', ele: 'se', nos: 'nos', eles: 'se' };
+const FUT_END: Record<Person, string> = { eu: 'ei', tu: 'ás', ele: 'á', nos: 'emos', eles: 'ão' };
+
+/**
+ * Conjugation of what a card holds: a verb ("pedir"), a reflexive verb ("tornar-se" → torno-me,
+ * tornar-me-ei) or a phrase that starts with a verb ("ir ter com" → vou ter com). Null if it isn't one.
+ */
+export const conjugateTerm = (term: string): Conjugation | null => {
+    const words = term.trim().toLowerCase().split(/\s+/);
+    const rest = words.slice(1).join(' ');
+    const reflexive = /-se$/.test(words[0]);
+    const verb = words[0].replace(/-se$/, '');
+    const base = conjugate(verb);
+    if (!base) return null;
+    const out = {} as Conjugation;
+    for (const tense of TENSES) {
+        out[tense] = {} as TenseTable;
+        for (const p of PERSONS) {
+            let form = base[tense][p];
+            if (reflexive) {
+                if (tense === 'futuro') {
+                    const end = FUT_END[p];
+                    form = form.endsWith(end) ? `${form.slice(0, -end.length)}-${CLITIC[p]}-${end}` : `${form}-${CLITIC[p]}`;
+                } else {
+                    form = `${p === 'nos' ? form.replace(/s$/, '') : form}-${CLITIC[p]}`;
+                }
+            }
+            out[tense][p] = rest ? `${form} ${rest}` : form;
+        }
+    }
+    return out;
+};
+
+/** "Eu vou", "ele/ela/você vai" → "vou", "vai": the table already shows the person */
+const PRONOUN = /^(eu|tu|n[óo]s|vós|(ele|ela|você|eles|elas|vocês)(\s*\/\s*(ele|ela|você|eles|elas|vocês))*)\s+/i;
+const stripPronoun = (form: unknown): string => (typeof form === 'string' ? form.trim().replace(PRONOUN, '') : '');
+
+/**
+ * Some cards were saved with only part of the conjugation (e.g. the present alone): the AI
+ * didn't always return every tense. Missing tenses and forms are filled from the conjugator;
+ * the forms the card has are kept (without a pronoun typed into them).
+ */
+export const completeConjugation = <C extends { isVerb: boolean; tenses?: any }>(term: string, conj: C | null | undefined): C | null | undefined => {
+    if (!conj?.isVerb) return conj;
+    const own = conj.tenses || {};
+    let built: Conjugation | null | undefined;
+    let changed = false;
+    const tenses: any = {};
+    for (const t of TENSES) {
+        const row: any = {};
+        for (const p of PERSONS) {
+            let form = stripPronoun(own?.[t]?.[p]);
+            if (!form) {
+                if (built === undefined) built = conjugateTerm(term);
+                form = built?.[t][p] || '';
+            }
+            if (form !== own?.[t]?.[p]) changed = true;
+            if (form) row[p] = form;
+        }
+        if (Object.keys(row).length) tenses[t] = row;
+    }
+    return changed ? { ...conj, tenses } : conj;
+};

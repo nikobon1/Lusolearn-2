@@ -7,6 +7,7 @@ import { notifySuccess } from '../lib/notifications';
 import type { GradedStory } from '../domain/gradedStory';
 
 import { tr } from '../lib/i18n';
+import { completeConjugation } from '../domain/conjugation';
 const INITIAL_USER: UserProfile = {
     xp: 0, level: 1, streak: 0, lastStudyDate: '', cardsLearned: 0, learningHistory: {}, quests: []
 };
@@ -311,7 +312,7 @@ export const useAppData = (session: Session | null, offlineMode: boolean) => {
                         definition: row.definition,
                         examples: row.examples,
                         grammarNotes: row.grammar_notes,
-                        conjugation: row.conjugation,
+                        conjugation: completeConjugation(row.original_term, row.conjugation),
                         imagePrompt: row.image_prompt
                     })));
                 }
@@ -341,7 +342,7 @@ export const useAppData = (session: Session | null, offlineMode: boolean) => {
                     localStorage.setItem('luso_user', JSON.stringify(savedUser));
                 }
 
-                setCards(savedCards);
+                setCards(savedCards.map((c: Flashcard) => ({ ...c, conjugation: completeConjugation(c.originalTerm, c.conjugation) })));
                 setFolders(savedFolders.filter((folder: any) => folder.id !== 'default'));
                 setUser(savedUser);
                 offlineLoadedRef.current = true;
