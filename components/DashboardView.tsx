@@ -42,7 +42,7 @@ interface DashboardProps {
     setView: (view: ViewState) => void;
     onStartStudy: (mode: 'srs' | 'frequency', filters: Set<string>) => void;
     onShowStudyConfig: () => void;
-    onOpenList: (config: { title: string; filter: 'learned' | 'learning' }) => void;
+    onOpenList: (config: { title: string; filter: 'learned' | 'learning'; cardIds?: string[]; tab?: 'paused' }) => void;
     onStudySingleCard: (id: string) => void;
     planSummary: PlanSummary;
     planSettings: PlanSettings;
@@ -201,6 +201,7 @@ const DashboardView: React.FC<DashboardProps> = ({
         return others;
     }, [folders, folderSortMode]);
 
+    const pausedCards = useMemo(() => cards.filter(isPaused), [cards]);
     const dueCount = cards.filter(c => !isPaused(c) && c.nextReviewDate <= Date.now()).length;
     // Counts for the status chips — within the selected folder and search
     const dueReviewCount = scopedCards.filter(c => !isPaused(c) && c.interval > 0 && c.nextReviewDate <= Date.now()).length;
@@ -409,9 +410,18 @@ const DashboardView: React.FC<DashboardProps> = ({
                 {section === 'words' && (<>
                 <header className="mb-4 flex items-center justify-between gap-3">
                     <h1 className="serif text-3xl font-bold text-slate-800 dark:text-white">{tr('Слова', 'Words')}</h1>
+                    <div className="flex items-center gap-2">
+                    {pausedCards.length > 0 && (
+                        <button onClick={() => onOpenList({ title: tr('Слова на паузе', 'Paused words'), filter: 'learning', cardIds: pausedCards.map(c => c.id), tab: 'paused' })}
+                            title={tr('Слова, которые вы решили не учить. Их можно вернуть.', 'Words you chose not to learn. You can bring them back.')}
+                            className="flex h-11 items-center rounded-full bg-slate-100 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">
+                            ⏸ {pausedCards.length}
+                        </button>
+                    )}
                     <button onClick={() => setShowAdd(true)} className="flex h-11 flex-shrink-0 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-700 dark:bg-emerald-600 dark:hover:bg-emerald-700">
                         <PlusIcon className="h-4 w-4" /> {tr('Добавить', 'Add')}
                     </button>
+                    </div>
                 </header>
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     <div className="lg:col-span-4 space-y-6">

@@ -8,6 +8,7 @@ import PronunciationModal from './PronunciationModal';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../domain/frequencyDictionary';
 import { Exercise } from '../domain/reviewExercise';
+import { conjugate, Tense } from '../domain/conjugation';
 import ReviewFront, { AnswerResult } from './ReviewFront';
 import { describeAiError } from '../services/client';
 
@@ -46,11 +47,13 @@ interface Props {
     onResult: (rating: 'again' | 'hard' | 'good' | 'easy') => void;
     /** First meeting with a new word: true = «Уже знаю», false = «Запомнил, дальше» */
     onIntro?: (known: boolean) => void;
+    /** First meeting: «Не учить» — put the word on pause */
+    onSkip?: () => void;
     onBack: () => void;
     onUpdate: (card: Flashcard) => void;
 }
 
-const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onBack, onUpdate }) => {
+const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onSkip, onBack, onUpdate }) => {
     const isIntro = exercise.type === 'intro';
     const [isFlipped, setIsFlipped] = useState(isIntro);
     const [imageFailed, setImageFailed] = useState(false);
@@ -110,7 +113,18 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
     const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
     const [activeLevel, setActiveLevel] = useState<'A1' | 'A2' | 'B1' | 'B2'>('A1');
     const [showConjugation, setShowConjugation] = useState(false);
-    const [conjugationTense, setConjugationTense] = useState<'presente' | 'perfeito' | 'imperfeito' | 'futuro'>('presente');
+    const [conjugationTense, setConjugationTense] = useState<Tense>('presente');
+    /**
+     * Forms for the table: the card's own (from card details), and where a tense or a form is missing —
+     * some cards were saved with the present only — the built-in conjugator fills it in.
+     * Never throws: a missing tense used to blank the whole app.
+     */
+    const conjugationForm = (tense: Tense, person: string): string => {
+        const own = (card.conjugation?.tenses as any)?.[tense]?.[person];
+        if (typeof own === 'string' && own.trim()) return own;
+        const verb = card.originalTerm.trim().replace(/-se$/, '').toLowerCase();
+        return (conjugate(verb) as any)?.[tense]?.[person] || '—';
+    };
 
     // Pronunciation Practice State
     const [showPronunciationMode, setShowPronunciationMode] = useState(false);
@@ -508,7 +522,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
                         <div className="absolute bottom-0 left-0 w-full p-4 bg-white/95 dark:bg-slate-800/95 backdrop-blur border-t border-slate-100 dark:border-slate-700 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
                             <p className="mb-2 text-center text-xs text-slate-400">{tr('Посмотрите, послушайте и запомните — через пару карточек проверим.', 'Look, listen and remember — we\'ll check in a couple of cards.')}</p>
                             <div className="grid grid-cols-2 gap-3">
-                                <button onClick={() => onIntro(true)} title={tr('Слово уже знакомо — сразу в повторение с большим интервалом', 'You already know it — straight to reviews with a long interval')}
+                                <button onClick={() => onIntro(true)} title={tr('Слово уже знакомо — через пару карточек вспомните его сами, и оно уйдёт в повторение с большим интервалом', 'You already know it — recall it yourself in a couple of cards and it goes to reviews with a long interval')}
                                     className="py-3.5 font-bold rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200">
                                     {tr('Уже знаю', 'I know it')}
                                 </button>
@@ -516,6 +530,11 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
                                     {tr('Запомнил →', 'Got it →')}
                                 </button>
                             </div>
+                            {onSkip && (
+                                <button onClick={onSkip} className="mx-auto mt-2 block px-3 py-1 text-xs font-semibold text-slate-400 underline-offset-2 hover:text-slate-600 hover:underline dark:hover:text-slate-200">
+                                    {tr('Не учить это слово', 'Don\'t learn this word')}
+                                </button>
+                            )}
                         </div>
                         ) : (
                         <div className="absolute bottom-0 left-0 w-full p-4 bg-white/95 dark:bg-slate-800/95 backdrop-blur border-t border-slate-100 dark:border-slate-700 grid grid-cols-2 gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
@@ -554,7 +573,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
             )}
 
             {/* Conjugation Modal */}
-            {showConjugation && card.conjugation?.tenses && (
+            {showConjugation && card.conjugation?.isVerb && (
                 <div
                     className="absolute inset-0 z-50 bg-white dark:bg-slate-800 flex flex-col animate-in slide-in-from-bottom duration-300"
                     onClick={(e) => e.stopPropagation()}
@@ -567,7 +586,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
                     <div className="p-4">
                         <select
                             value={conjugationTense}
-                            onChange={(e) => setConjugationTense(e.target.value as any)}
+                            onChange={(e) => setConjugationTense(e.target.value as Tense)}
                             className="w-full p-3 rounded-xl border border-indigo-100 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-900 dark:text-indigo-200 font-bold mb-6 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         >
                             <option value="presente">{tr('Presente (Настоящее)', 'Presente (present)')}</option>
@@ -581,8 +600,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onB
                                 <div key={pronoun} className="flex items-center justify-between p-3 bg-white dark:bg-slate-700/50 border border-slate-100 dark:border-slate-600 rounded-xl shadow-sm">
                                     <span className="text-slate-400 dark:text-slate-500 font-medium w-12">{pronoun === 'nos' ? 'nós' : pronoun}</span>
                                     <span className="text-slate-800 dark:text-slate-200 font-bold text-lg">
-                                        {/* @ts-ignore dynamic access */}
-                                        {card.conjugation.tenses[conjugationTense][pronoun]}
+                                        {conjugationForm(conjugationTense, pronoun)}
                                     </span>
                                 </div>
                             ))}

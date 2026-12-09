@@ -31,6 +31,8 @@ interface StudyContainerProps {
     /** All the learner's cards — wrong options for the first check of a new word */
     distractorPool?: Flashcard[];
     userId?: string;
+    /** «Не учить»: put the word on pause (kept, but out of plans and reviews) */
+    onSetPaused?: (ids: string[], paused: boolean) => Promise<void>;
 }
 
 /** A card answered "again" comes back after this many other cards in the same session. */
@@ -40,8 +42,13 @@ const MAX_RELEARN_ATTEMPTS = 2;
 interface QueueItem {
     card: Flashcard;
     attempt: number;
-    /** New word: first a card to get to know it, a few cards later a pick-the-translation check */
-    stage?: 'intro' | 'quiz';
+    /**
+     * New word: first a card to get to know it, a few cards later a check.
+     * quiz — after «Запомнил»: pick the translation;
+     * verify — after «Уже знаю»: recall the word yourself from the translation. Only a correct answer
+     * sends it to the long interval; a miss makes it an ordinary new word.
+     */
+    stage?: 'intro' | 'quiz' | 'verify';
 }
 
 /** The check of a new word comes after this many other cards. */
@@ -57,7 +64,7 @@ const pluralCards = (n: number) => {
 };
 
 const StudyContainer: React.FC<StudyContainerProps> = ({
-    cards, onComplete, nextLabel, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = []
+    cards, onComplete, nextLabel, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = [], onSetPaused
 }) => {
     const toItem = (card: Flashcard): QueueItem => ({ card, attempt: 0, stage: !showCardFirst && isNewCard(card) ? 'intro' : undefined });
     const [queue, setQueue] = useState<QueueItem[]>(() => cards.map(toItem));
@@ -73,18 +80,37 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
     const exercise: Exercise = useMemo(() => {
         if (!current || showCardFirst) return { type: 'recognition' };
         if (current.stage === 'intro') return { type: 'intro' };
+        if (current.stage === 'verify') return { type: 'production' };
         if (current.stage === 'quiz') return buildChoice(current.card, [...distractorPool, ...queue.map(q => q.card)]) ?? { type: 'recognition' };
         return chooseExercise(current.card, current.attempt, Date.now(), level);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [current, level, showCardFirst]);
 
-    /** After the intro card: «Уже знаю» schedules the word as easy; «Запомнил» brings a quick check a few cards later. */
+    /**
+     * After the intro card a check comes a few cards later (not right away — then it would test
+     * only what was on the screen a second ago): «Запомнил» → pick the translation,
+     * «Уже знаю» → recall the word yourself.
+     */
     const handleIntro = (known: boolean) => {
-        if (known) return handleResult('easy');
         const insertAt = currentIndex + 1 + Math.min(INTRO_GAP, queue.length - currentIndex - 1);
-        const next = [...queue.slice(0, insertAt), { card: current.card, attempt: 0, stage: 'quiz' as const }, ...queue.slice(insertAt)];
-        setQueue(next);
+        const check: QueueItem = { card: current.card, attempt: 0, stage: known ? 'verify' : 'quiz' };
+        setQueue([...queue.slice(0, insertAt), check, ...queue.slice(insertAt)]);
         setCurrentIndex(i => i + 1);
+    };
+
+    /** «Не учить»: the word goes on pause and leaves this session; nothing is rated */
+    const handleSkip = () => {
+        const id = current.card.id;
+        void onSetPaused?.([id], true);
+        let nextQueue = [...queue.slice(0, currentIndex), ...queue.slice(currentIndex + 1).filter(item => item.card.id !== id)];
+        if (!practice && currentIndex >= nextQueue.length) {
+            const sessionTerms = new Set<string>(nextQueue.map(item => normalizeTerm(item.card.originalTerm)));
+            const ids = seenIds(nextQueue); ids.add(id);
+            const more = uniqueByTerm(getMoreCards?.(ids) ?? [], sessionTerms);
+            nextQueue = [...nextQueue, ...more.map(toItem)];
+        }
+        setQueue(nextQueue);
+        if (currentIndex >= nextQueue.length) finish(nextQueue);
     };
 
     const seenIds = (q: QueueItem[]) => new Set(q.map(item => item.card.id));
@@ -94,7 +120,11 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
         setPhase('finished');
     };
 
-    const handleResult = async (rating: ReviewRating) => {
+    const handleResult = async (answered: ReviewRating) => {
+        // «Уже знаю» confirmed: recalled → the long interval; with effort → an ordinary one; missed → learn it as new
+        const rating: ReviewRating = current.stage === 'verify'
+            ? (answered === 'good' || answered === 'easy' ? 'easy' : answered === 'hard' ? 'good' : 'again')
+            : answered;
         const currentCard = current.card;
         const wasNew = current.attempt === 0 && isNewCard(currentCard);
         const outcome = getReviewOutcome(currentCard, rating);
@@ -291,6 +321,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                     exercise={exercise}
                     onResult={handleResult}
                     onIntro={handleIntro}
+                    onSkip={onSetPaused && !practice ? handleSkip : undefined}
                     onBack={onComplete}
                     onUpdate={onUpdateCard}
                 />
