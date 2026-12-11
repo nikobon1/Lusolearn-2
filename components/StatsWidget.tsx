@@ -7,7 +7,7 @@ import { PracticeEntry, dayKey } from '../domain/practiceLog';
 import { isPaused } from '../domain/paused';
 import { formatMinutes, lastDays } from '../domain/studyTime';
 import {
-    ReviewRecord, STAGE_LABELS, LEVEL_AT, WORD_MILESTONES, TimePeriod, allTimeTotals, milestoneForecast, studyTimeBars, STREAK_MILESTONES, Stage, WEEKLY_GOAL_DAYS, accuracyAdvice, activityByDay, currentWeek, hardWords, practiceScores, streakInfo,
+    ReviewRecord, PaceState, PACE_RESTORE, reducedNewPerDay, STAGE_LABELS, LEVEL_AT, WORD_MILESTONES, TimePeriod, allTimeTotals, milestoneForecast, studyTimeBars, STREAK_MILESTONES, Stage, WEEKLY_GOAL_DAYS, accuracyAdvice, activityByDay, currentWeek, hardWords, practiceScores, streakInfo,
     recallAccuracy, reviewForecast, speechCoverage, stageCounts, stageOf,
 } from '../domain/stats';
 
@@ -27,6 +27,8 @@ interface StatsWidgetProps {
     studySeconds: Record<string, number>;
     /** Card answers, all time (null while unknown) */
     totalAnswers?: number | null;
+    /** Automatic pace guard: today's new words are cut */
+    pace?: PaceState;
 }
 
 const formatDate = (d: Date) => d.toLocaleDateString(lang === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
@@ -77,7 +79,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode; aside?: Reac
 };
 
 const StatsWidget: React.FC<StatsWidgetProps> = ({
-    cards: allCards, user, records, practice, markedKnown, settings, onChangeSettings, onShowCards, onPracticeCards, onAddWords, studySeconds, totalAnswers = null,
+    cards: allCards, user, records, practice, markedKnown, settings, onChangeSettings, onShowCards, onPracticeCards, onAddWords, studySeconds, totalAnswers = null, pace,
 }) => {
     const [open, setOpen] = useState(() => {
         // Now that statistics have their own tab, open unless the user collapsed it
@@ -398,10 +400,16 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
                             {tr('С первого раза:', 'First try:')} <b className={accuracy.share < 0.8 ? 'text-rose-600' : accuracy.share > 0.95 ? 'text-sky-600' : 'text-emerald-600'}>{pct(accuracy.share)}</b>
                             <span className="text-slate-400"> {tr('· норма 85–90% ·', '· healthy 85–90% ·')} {accuracy.total} {tr('повторений', 'reviews')}</span>
                         </p>
-                        {advice && (
+                        {pace?.reduced ? (
+                            <div className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:bg-sky-900/20 dark:text-sky-200">
+                                {reducedNewPerDay(settings.newPerDay) < settings.newPerDay
+                                    ? tr(`📉 Слова забываются чаще нормы — приложение само снизило новые слова: ${reducedNewPerDay(settings.newPerDay)} в день вместо ${settings.newPerDay}. Темп вернётся сам, когда с первого раза будет вспоминаться от ${Math.round(PACE_RESTORE * 100)}%. Главное сейчас — повторять каждый день.`, `📉 Words are slipping more often than normal — the app has cut new words to ${reducedNewPerDay(settings.newPerDay)} a day instead of ${settings.newPerDay}. The pace comes back on its own once first-try recall reaches ${Math.round(PACE_RESTORE * 100)}%. What matters now is reviewing every day.`)
+                                    : tr('📉 Слова забываются чаще нормы. Новых слов и так немного — главное сейчас повторять каждый день и честно отмечать «Не вспомнил».', '📉 Words are slipping more often than normal. You already take few new words — what matters now is reviewing every day and honestly marking “Forgot”.')}
+                            </div>
+                        ) : advice && (
                             <div className={`mt-2 rounded-xl px-3 py-2 text-sm ${advice.tone === 'low' ? 'bg-rose-50 text-rose-800 dark:bg-rose-900/20 dark:text-rose-200' : advice.tone === 'high' ? 'bg-sky-50 text-sky-800 dark:bg-sky-900/20 dark:text-sky-200' : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200'}`}>
-                                {advice.text}
-                                {advice.suggestNewPerDay !== undefined && advice.suggestNewPerDay !== settings.newPerDay && (
+                                {advice.tone === 'low' ? tr('Слова забываются чаще нормы. Если так останется, с завтрашнего дня приложение само на время снизит число новых слов.', 'Words are slipping more often than normal. If it stays this way, from tomorrow the app will cut new words for a while on its own.') : advice.text}
+                                {advice.tone !== 'low' && advice.suggestNewPerDay !== undefined && advice.suggestNewPerDay !== settings.newPerDay && (
                                     <button onClick={() => onChangeSettings({ newPerDay: advice.suggestNewPerDay })} className="mt-1 block font-bold underline">
                                         {tr('Сделать', 'Set')} {advice.suggestNewPerDay} {tr('новых в день (сейчас', 'new per day (now')} {settings.newPerDay})
                                     </button>
