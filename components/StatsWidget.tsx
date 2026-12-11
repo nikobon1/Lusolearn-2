@@ -7,7 +7,7 @@ import { PracticeEntry, dayKey } from '../domain/practiceLog';
 import { isPaused } from '../domain/paused';
 import { formatMinutes, lastDays } from '../domain/studyTime';
 import {
-    ReviewRecord, STAGE_LABELS, STREAK_MILESTONES, Stage, WEEKLY_GOAL_DAYS, accuracyAdvice, activityByDay, currentWeek, hardWords, practiceScores, streakInfo,
+    ReviewRecord, STAGE_LABELS, LEVEL_AT, WORD_MILESTONES, TimePeriod, allTimeTotals, milestoneForecast, studyTimeBars, STREAK_MILESTONES, Stage, WEEKLY_GOAL_DAYS, accuracyAdvice, activityByDay, currentWeek, hardWords, practiceScores, streakInfo,
     recallAccuracy, reviewForecast, speechCoverage, stageCounts, stageOf,
 } from '../domain/stats';
 
@@ -25,7 +25,11 @@ interface StatsWidgetProps {
     onAddWords: () => void;
     /** Study seconds per day (tracked + estimated for older days) */
     studySeconds: Record<string, number>;
+    /** Card answers, all time (null while unknown) */
+    totalAnswers?: number | null;
 }
+
+const formatDate = (d: Date) => d.toLocaleDateString(lang === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 
 const STAGE_COLORS: Record<Stage, string> = {
     new: 'bg-slate-300 dark:bg-slate-600',
@@ -73,7 +77,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode; aside?: Reac
 };
 
 const StatsWidget: React.FC<StatsWidgetProps> = ({
-    cards: allCards, user, records, practice, markedKnown, settings, onChangeSettings, onShowCards, onPracticeCards, onAddWords, studySeconds,
+    cards: allCards, user, records, practice, markedKnown, settings, onChangeSettings, onShowCards, onPracticeCards, onAddWords, studySeconds, totalAnswers = null,
 }) => {
     const [open, setOpen] = useState(() => {
         // Now that statistics have their own tab, open unless the user collapsed it
@@ -94,6 +98,10 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
     const streak = streakData.current;
     const studied = cards.filter(c => c.interval > 0).length;
     const week = lastDays(studySeconds, 7);
+    const [period, setPeriod] = useState<TimePeriod>(() => {
+        try { const v = Number(localStorage.getItem('luso_time_period')); return v === 30 || v === 120 ? v : 7; } catch { return 7; }
+    });
+    const choosePeriod = (p: TimePeriod) => { setPeriod(p); try { localStorage.setItem('luso_time_period', String(p)); } catch { /* unavailable */ } };
     const todayMinutes = week[week.length - 1].minutes;
 
     // ---------- Collapsed ----------
@@ -165,6 +173,41 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
                     )}
                 </div>
             )}
+
+            {/* 1b. Next milestone */}
+            {(() => {
+                const f = milestoneForecast(studied, records);
+                if (!f) return null;
+                const progress = Math.min(1, f.studied / f.next);
+                const prev = [0, ...WORD_MILESTONES].filter(m => m <= f.studied).pop() || 0;
+                const within = Math.min(1, Math.max(0, (f.studied - prev) / (f.next - prev)));
+                const planEta = settings.newPerDay > 0 ? new Date(Date.now() + Math.ceil(f.left / settings.newPerDay) * 86_400_000) : null;
+                const pace = f.perDay !== null ? Math.round(f.perDay * 10) / 10 : null;
+                return (
+                    <Section title={tr('Следующий рубеж', 'Next milestone')} info={<>
+                        <p>{tr('Рубеж — число изученных слов (тех, что уже вошли в повторения). Каждый уровень — примерно: A1 ≈ 500 слов, A2 ≈ 1000, B1 ≈ 2000, B2 ≈ 4000. Это ориентир, а не экзамен: уровень — это ещё грамматика, слух и речь.', 'A milestone is the number of words studied (already in your reviews). Levels, roughly: A1 ≈ 500 words, A2 ≈ 1000, B1 ≈ 2000, B2 ≈ 4000. It\'s a guide, not an exam: a level is also grammar, listening and speaking.')}</p>
+                        <p>{tr(`Прогноз — по вашему темпу: сколько новых слов вы начинали учить в среднем за день за последние ${f.window} дней (включая дни без занятий).`, `The forecast follows your pace: how many new words a day you started on average over the last ${f.window} days (including days off).`)}</p>
+                    </>}>
+                        <div className="flex items-baseline justify-between gap-2">
+                            <p className="text-slate-800 dark:text-white"><b className="text-2xl">{f.next}</b> <span className="text-sm">{tr('слов', 'words')}{LEVEL_AT[f.next] ? tr(` · ≈ уровень ${LEVEL_AT[f.next]}`, ` · ≈ level ${LEVEL_AT[f.next]}`) : ''}</span></p>
+                            <p className="text-sm text-slate-500 dark:text-slate-400">{tr(`ещё ${f.left}`, `${f.left} to go`)}</p>
+                        </div>
+                        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700" role="progressbar" aria-valuenow={f.studied} aria-valuemin={prev} aria-valuemax={f.next}>
+                            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.max(2, within * 100)}%` }} />
+                        </div>
+                        <p className="mt-1 text-xs text-slate-400">{tr(`${f.studied} из ${f.next}`, `${f.studied} of ${f.next}`)}{progress < 1 && prev > 0 ? tr(` · рубеж ${prev} пройден ✓`, ` · ${prev} passed ✓`) : ''}</p>
+                        <div className="mt-3 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900 dark:bg-emerald-900/20 dark:text-emerald-100">
+                            {f.eta ? <>
+                                <p>🎯 {tr('При вашем темпе', 'At your pace')} <span className="text-emerald-700 dark:text-emerald-300">({tr(`≈ ${pace} новых слов в день`, `≈ ${pace} new words a day`)})</span> — <b>{formatDate(f.eta)}</b></p>
+                                {f.level && <p className="mt-1">{tr(`До ${f.level.words} слов (≈ ${f.level.name})`, `To ${f.level.words} words (≈ ${f.level.name})`)} — <b>{f.level.eta ? formatDate(f.level.eta) : '—'}</b></p>}
+                            </> : <p>{tr('Пока мало данных для прогноза — начните учить новые слова, и здесь появится дата.', 'Not enough data for a forecast yet — start learning new words and a date will show up here.')}</p>}
+                            {planEta && f.eta && Math.abs(planEta.getTime() - f.eta.getTime()) > 3 * 86_400_000 && (
+                                <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">{tr(`Если проходить весь план (${settings.newPerDay} новых в день) — ${formatDate(planEta)}.`, `Following the full plan (${settings.newPerDay} new a day) — ${formatDate(planEta)}.`)}</p>
+                            )}
+                        </div>
+                    </Section>
+                );
+            })()}
 
             {/* 2. Stages */}
             <Section title={tr('Ваши слова', 'Your words')} info={<>
@@ -262,37 +305,81 @@ const StatsWidget: React.FC<StatsWidgetProps> = ({
 
             {/* 3b. Study time */}
             {(() => {
-                const total = week.reduce((m, d) => m + d.minutes, 0);
-                const avg = Math.round(total / 7);
-                const activeDays = week.filter(d => d.minutes > 0);
-                const avgActive = activeDays.length ? Math.round(total / activeDays.length) : 0;
-                const max = Math.max(1, ...week.map(d => d.minutes));
+                const bars = studyTimeBars(studySeconds, period);
+                const total = bars.reduce((m, d) => m + d.minutes, 0);
+                const spanDays = period === 120 ? bars.length * 7 : period;
+                const avg = Math.round(total / spanDays);
+                const daysIn = lastDays(studySeconds, spanDays);
+                const activeDays = daysIn.filter(d => d.minutes > 0).length;
+                const avgActive = activeDays ? Math.round(total / activeDays) : 0;
+                const barAvg = period === 120 ? Math.round(total / bars.length) : avg;
+                const max = Math.max(1, ...bars.map(d => d.minutes));
+                const periodName = period === 7 ? tr('за 7 дней', 'last 7 days') : period === 30 ? tr('за 30 дней', 'last 30 days') : tr('за 17 недель', 'last 17 weeks');
                 return (
-                    <Section title={tr('Время занятий', 'Study time')} aside={<span className="text-xs text-slate-400">{tr('7 дней', '7 days')}</span>} info={<>
-                        <p>{tr('Сколько минут вы занимались в каждый из последних 7 дней: карточки, фразы, глаголы, диалоги, истории, «С нуля» и видеоуроки. Время идёт, только пока открыт учебный экран и вы что-то делаете — если минуту ничего не нажимать, таймер останавливается. Телефон и компьютер суммируются.', 'How many minutes you studied on each of the last 7 days: cards, phrases, verbs, dialogues, stories, “From zero” and video lessons. Time only counts while a study screen is open and you\'re doing something — if you don\'t touch anything for a minute, the timer stops. Phone and computer add up.')}</p>
+                    <Section title={tr('Время занятий', 'Study time')} aside={
+                        <div role="group" aria-label={tr('Период', 'Period')} className="flex rounded-full bg-slate-100 p-0.5 dark:bg-slate-700">
+                            {([7, 30, 120] as TimePeriod[]).map(p => (
+                                <button key={p} onClick={() => choosePeriod(p)} aria-pressed={period === p}
+                                    className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${period === p ? 'bg-white text-slate-800 shadow-sm dark:bg-slate-600 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>
+                                    {p === 7 ? tr('7 д', '7 d') : p === 30 ? tr('30 д', '30 d') : tr('120 д', '120 d')}
+                                </button>
+                            ))}
+                        </div>
+                    } info={<>
+                        <p>{tr('Сколько минут вы занимались: карточки, фразы, глаголы, диалоги, истории, «С нуля» и видеоуроки. Время идёт, только пока открыт учебный экран и вы что-то делаете — если минуту ничего не нажимать, таймер останавливается. Телефон и компьютер суммируются.', 'How many minutes you studied: cards, phrases, verbs, dialogues, stories, “From zero” and video lessons. Time only counts while a study screen is open and you\'re doing something — if you don\'t touch anything for a minute, the timer stops. Phone and computer add up.')}</p>
+                        <p>{tr('7 и 30 дней — столбик на каждый день, 120 дней — на каждую неделю.', '7 and 30 days — a bar for each day; 120 days — a bar for each week.')}</p>
                         <p>{tr('Для дней до появления таймера время оценено по вашим ответам (паузы длиннее 2 минут не считаются).', 'For days before the timer existed, time is estimated from your answers (gaps longer than 2 minutes don\'t count).')}</p>
-                        <p><b>{tr('В среднем', 'On average')}</b> {tr('— за все 7 дней, включая пропущенные;', '— over all 7 days, including skipped ones;')} <b>{tr('в дни занятий', 'on study days')}</b> {tr('— только по дням, когда вы занимались. Для языка лучше 15 минут каждый день, чем час раз в неделю.', '— only on days you studied. For a language, 15 minutes every day is better than an hour once a week.')}</p>
+                        <p><b>{tr('В среднем', 'On average')}</b> {tr('— за все дни периода, включая пропущенные;', '— over all days of the period, including skipped ones;')} <b>{tr('в дни занятий', 'on study days')}</b> {tr('— только по дням, когда вы занимались. Для языка лучше 15 минут каждый день, чем час раз в неделю.', '— only on days you studied. For a language, 15 minutes every day is better than an hour once a week.')}</p>
                     </>}>
                         <div className="mb-2 grid grid-cols-3 gap-2 text-center">
                             <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{formatMinutes(todayMinutes)}</p><p className="text-[10px] uppercase text-slate-400">{tr('сегодня', 'today')}</p></div>
                             <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{formatMinutes(avg)}</p><p className="text-[10px] uppercase text-slate-400">{tr('в среднем/день', 'avg/day')}</p></div>
-                            <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{formatMinutes(total)}</p><p className="text-[10px] uppercase text-slate-400">{tr('за неделю', 'this week')}</p></div>
+                            <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{formatMinutes(total)}</p><p className="text-[10px] uppercase text-slate-400">{periodName}</p></div>
                         </div>
-                        <div className="relative flex h-24 items-end gap-1.5">
-                            {avg > 0 && (
-                                <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-emerald-400/70" style={{ bottom: `${16 + (avg / max) * 56}px` }}>
-                                    <span className="absolute -top-2 left-0 rounded bg-white px-1 text-[10px] font-bold leading-none text-emerald-600 dark:bg-slate-800 dark:text-emerald-400">{tr('ср.', 'avg')} {avg}</span>
+                        <div className={`relative flex h-24 items-end ${period === 30 ? 'gap-0.5' : 'gap-1.5'}`}>
+                            {barAvg > 0 && (
+                                <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-emerald-400/70" style={{ bottom: `${(period === 7 ? 16 : 0) + (barAvg / max) * 56}px` }}>
+                                    <span className="absolute -top-2 left-0 rounded bg-white px-1 text-[10px] font-bold leading-none text-emerald-600 dark:bg-slate-800 dark:text-emerald-400">{tr('ср.', 'avg')} {period === 120 ? `${formatMinutes(barAvg)}${tr('/нед', '/wk')}` : barAvg}</span>
                                 </div>
                             )}
-                            {week.map((d, i) => (
-                                <div key={i} className="flex flex-1 flex-col items-center gap-1">
-                                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">{d.minutes || ''}</span>
-                                    <div className={`w-full rounded-t ${i === week.length - 1 ? 'bg-emerald-500' : 'bg-emerald-300 dark:bg-emerald-700'}`} style={{ height: `${d.minutes ? Math.max(4, (d.minutes / max) * 56) : 0}px` }} />
-                                    <span className="text-[10px] text-slate-400">{i === week.length - 1 ? tr('Сег', 'Today') : WEEKDAYS[d.date.getDay()]}</span>
+                            {bars.map((d, i) => (
+                                <div key={i} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${d.label}: ${formatMinutes(d.minutes)}`}>
+                                    {period === 7 && <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">{d.minutes || ''}</span>}
+                                    <div className={`w-full rounded-t ${d.today ? 'bg-emerald-500' : 'bg-emerald-300 dark:bg-emerald-700'}`} style={{ height: `${d.minutes ? Math.max(3, (d.minutes / max) * 56) : 0}px` }} />
+                                    {period === 7 && <span className="text-[10px] text-slate-400">{d.today ? tr('Сег', 'Today') : WEEKDAYS[d.start.getDay()]}</span>}
                                 </div>
                             ))}
                         </div>
-                        {activeDays.length > 0 && activeDays.length < 7 && <p className="mt-1 text-xs text-slate-400">{tr('В дни занятий — в среднем', 'On study days — average')} {formatMinutes(avgActive)}.</p>}
+                        {period !== 7 && (
+                            <div className="mt-1 flex justify-between text-[10px] text-slate-400">
+                                <span>{bars[0].label}</span>
+                                <span>{bars[Math.floor(bars.length / 2)].label}</span>
+                                <span>{period === 120 ? tr('эта неделя', 'this week') : tr('сегодня', 'today')}</span>
+                            </div>
+                        )}
+                        {activeDays > 0 && activeDays < spanDays && <p className="mt-1 text-xs text-slate-400">{tr(`Занимались ${activeDays} ${daysWord(activeDays)} из ${spanDays}; в эти дни — в среднем`, `Studied on ${activeDays} of ${spanDays} days; on those days — average`)} {formatMinutes(avgActive)}.</p>}
+                    </Section>
+                );
+            })()}
+
+            {/* 3c. All time */}
+            {(() => {
+                const t = allTimeTotals(activity, studySeconds);
+                if (!t.since) return null;
+                const tile = (value: React.ReactNode, label: string) => (
+                    <div className="rounded-xl bg-slate-50 py-2 dark:bg-slate-700/40"><p className="text-lg font-bold text-slate-800 dark:text-white">{value}</p><p className="text-[10px] uppercase text-slate-400">{label}</p></div>
+                );
+                return (
+                    <Section title={tr('За всё время', 'All time')} aside={<span className="text-xs text-slate-400">{tr('с', 'since')} {formatDate(t.since)}</span>} info={<>
+                        <p><b>{tr('Дней занятий', 'Study days')}</b> {tr('— дни, когда был хотя бы один ответ, фраза или реплика в диалоге.', '— days with at least one answer, phrase or dialogue line.')}</p>
+                        <p><b>{tr('Время', 'Time')}</b> {tr('— сумма по таймеру; для давних дней — оценка по ответам.', '— the timer\'s total; for older days, an estimate from your answers.')}</p>
+                        <p><b>{tr('Ответов', 'Answers')}</b> {tr('— сколько раз вы отвечали на карточки, включая повторные показы после ошибки.', '— how many times you answered cards, including repeats after a mistake.')}</p>
+                    </>}>
+                        <div className="grid grid-cols-3 gap-2 text-center">
+                            {tile(t.studyDays, tr(`${daysWord(t.studyDays)} занятий`, 'study days'))}
+                            {tile(formatMinutes(t.minutes), tr('всего', 'in total'))}
+                            {tile(totalAnswers ?? '…', tr('ответов', 'answers'))}
+                        </div>
                     </Section>
                 );
             })()}

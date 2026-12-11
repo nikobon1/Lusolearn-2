@@ -479,7 +479,7 @@ export default function App() {
                     onOpenList={setListModalConfig} onStudySingleCard={handleStudySingleCard} theme={theme} toggleTheme={toggleTheme}
                     planSummary={plan.summary} planSettings={plan.settings} onChangePlanSettings={plan.setSettings} onStartPlan={startPlanSession}
                     routeSteps={routeSteps} onRouteStep={(step) => { setFlow(false); handleRouteStep(step); }} onStartFlow={startFlow} onStartChoice={startWith}
-                    reviewRecords={reviewHistory.records} practiceEntries={practiceLog.entries}
+                    reviewRecords={reviewHistory.records} totalAnswers={reviewHistory.totalAnswers} practiceEntries={practiceLog.entries}
                     onShowCards={(title, list) => setListModalConfig({ title, filter: 'learned', cardIds: list.map(c => c.id) })}
                     onPracticeCards={(list) => { if (list.length) openStudy(list, true); }}
                     onStudyCards={handleStudyCards}

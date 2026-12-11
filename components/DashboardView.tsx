@@ -54,6 +54,8 @@ interface DashboardProps {
     onStartFlow: () => void;
     onStartChoice: (choice: StartChoice) => void;
     reviewRecords: ReviewRecord[];
+    /** Card answers, all time (statistics) */
+    totalAnswers?: number | null;
     practiceEntries: PracticeEntry[];
     onShowCards: (title: string, cards: Flashcard[]) => void;
     onPracticeCards: (cards: Flashcard[]) => void;
@@ -78,7 +80,7 @@ type StudyModeId = 'practice' | 'conjugation' | 'phrases' | 'dialogue' | 'story'
 const DashboardView: React.FC<DashboardProps> = ({
     session, user, cards, setCards, folders, setFolders,
     setView, onStartStudy, onShowStudyConfig, onOpenList, onStudySingleCard,
-    planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartFlow, onStartChoice, reviewRecords, practiceEntries, onShowCards, onPracticeCards, onStudyCards, studySeconds,
+    planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartFlow, onStartChoice, reviewRecords, totalAnswers, practiceEntries, onShowCards, onPracticeCards, onStudyCards, studySeconds,
     theme, toggleTheme, section, onShowHelp, onLogout
 }) => {
     const [showAdd, setShowAdd] = useState(false);
@@ -401,7 +403,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                     <h1 className="serif text-3xl font-bold text-slate-800 dark:text-white">{tr('Прогресс', 'Progress')}</h1>
                         <StatsWidget cards={cards} user={user} records={reviewRecords} practice={practiceEntries} markedKnown={frequencyProgress.knownKeys}
                             settings={planSettings} onChangeSettings={onChangePlanSettings} onShowCards={onShowCards} onPracticeCards={onPracticeCards}
-                            onAddWords={() => setView(ViewState.Frequency)} studySeconds={studySeconds} />
+                            onAddWords={() => setView(ViewState.Frequency)} studySeconds={studySeconds} totalAnswers={totalAnswers} />
 
                     <AppSettings theme={theme} toggleTheme={toggleTheme} onShowHelp={onShowHelp} onLogout={onLogout} />
                 </div>
