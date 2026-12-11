@@ -269,3 +269,81 @@ export const currentWeek = (activity: Map<string, number>, frozen: Set<string>, 
         };
     });
 };
+
+// ---------- Next milestone forecast ----------
+
+/** Vocabulary milestones. Rough word counts for a level — a common rule of thumb, not an exam. */
+export const WORD_MILESTONES = [50, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000];
+export const LEVEL_AT: Record<number, string> = { 500: 'A1', 1000: 'A2', 2000: 'B1', 4000: 'B2' };
+
+export interface MilestoneForecast {
+    studied: number;
+    next: number;
+    left: number;
+    /** New words a day at the current pace (null: too little history to tell) */
+    perDay: number | null;
+    /** Days the pace was measured over */
+    window: number;
+    /** Expected date of reaching `next` at this pace */
+    eta: Date | null;
+    /** The next level milestone (A1…B2), when it's further than `next` */
+    level?: { words: number; name: string; eta: Date | null };
+}
+
+/**
+ * When the next milestone will be reached if things go on as they do: pace = new words started
+ * over the last 30 days (fewer if the history is shorter, but at least a week).
+ */
+export const milestoneForecast = (studied: number, records: ReviewRecord[], now = Date.now()): MilestoneForecast | null => {
+    const next = WORD_MILESTONES.find(m => m > studied);
+    if (!next) return null;
+    const first = records.length ? Math.min(...records.map(r => r.at)) : now;
+    const window = Math.max(7, Math.min(30, Math.ceil((now - first) / DAY)));
+    const started = new Set(records.filter(r => r.wasNew && r.at >= now - window * DAY).map(r => r.cardId)).size;
+    const perDay = records.length ? started / window : null;
+    const etaFor = (words: number) => (perDay && perDay >= 0.1 ? new Date(now + Math.ceil((words - studied) / perDay) * DAY) : null);
+    const levelWords = WORD_MILESTONES.find(m => m >= next && LEVEL_AT[m]);
+    return {
+        studied, next, left: next - studied, perDay, window, eta: etaFor(next),
+        level: levelWords && levelWords !== next ? { words: levelWords, name: LEVEL_AT[levelWords], eta: etaFor(levelWords) } : undefined,
+    };
+};
+
+// ---------- Study time over a period ----------
+
+export type TimePeriod = 7 | 30 | 120;
+
+export interface TimeBar { start: Date; minutes: number; label: string; today: boolean }
+
+/** Bars for the study-time chart: a bar per day for 7 and 30 days, per week for 120 days. */
+export const studyTimeBars = (seconds: Record<string, number>, period: TimePeriod, now = Date.now()): TimeBar[] => {
+    const day = (i: number) => new Date(now - i * DAY);
+    const minutesOn = (d: Date) => (seconds[dayKey(d.getTime())] || 0) / 60;
+    const short = (d: Date) => `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+    if (period !== 120) {
+        return Array.from({ length: period }, (_, k) => {
+            const d = day(period - 1 - k);
+            return { start: d, minutes: Math.round(minutesOn(d)), label: short(d), today: k === period - 1 };
+        });
+    }
+    // 120 days → 17 full weeks ending today
+    const weeks = Math.floor(120 / 7);
+    return Array.from({ length: weeks }, (_, w) => {
+        const endAgo = (weeks - 1 - w) * 7;
+        let sum = 0;
+        for (let i = endAgo; i < endAgo + 7; i++) sum += minutesOn(day(i));
+        const start = day(endAgo + 6);
+        return { start, minutes: Math.round(sum), label: short(start), today: w === weeks - 1 };
+    });
+};
+
+// ---------- All-time totals ----------
+
+/** Days with any study, total study time (minutes) and the first day we know of. */
+export const allTimeTotals = (activity: Map<string, number>, seconds: Record<string, number>) => {
+    const days = [...activity.keys()].filter(d => (activity.get(d) || 0) > 0);
+    const timeDays = Object.keys(seconds).filter(d => seconds[d] > 0);
+    const firstKey = [...days, ...timeDays].sort()[0];
+    const minutes = Math.round(Object.values(seconds).reduce((s, v) => s + (v > 0 ? v : 0), 0) / 60);
+    return { studyDays: days.length, minutes, since: firstKey ? new Date(`${firstKey}T12:00:00`) : null };
+};

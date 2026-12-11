@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReviewEvent } from './useDailyPlan';
 import type { ReviewRecord } from '../domain/stats';
-import { fetchReviewHistory, isMissingSchemaError } from '../services/repositories/reviewLogRepository';
+import { countReviewLogs, fetchReviewHistory, isMissingSchemaError } from '../services/repositories/reviewLogRepository';
 
 const DAYS = 120;
 const LOCAL_LIMIT = 4000;
@@ -20,17 +20,25 @@ export const useReviewHistory = (userId?: string) => {
     const online = !!userId && userId !== 'offline';
     const [records, setRecords] = useState<ReviewRecord[]>(() => readLocal(userId));
     const [fromServer, setFromServer] = useState(false);
+    /** All-time number of card answers on the server (null: unknown — offline or not loaded) */
+    const [serverTotal, setServerTotal] = useState<number | null>(null);
+    const [sessionAdded, setSessionAdded] = useState(0);
     const localRef = useRef<ReviewRecord[]>(readLocal(userId));
 
     useEffect(() => {
         localRef.current = readLocal(userId);
         setRecords(localRef.current);
         setFromServer(false);
+        setServerTotal(null);
+        setSessionAdded(0);
     }, [userId]);
 
     const sync = useCallback(async () => {
         if (!online || !userId) return;
         const since = new Date(Date.now() - DAYS * 86_400_000);
+        countReviewLogs(userId).then(({ count, error: countError }) => {
+            if (!countError && typeof count === 'number') { setServerTotal(count); setSessionAdded(0); }
+        });
         const { data, error } = await fetchReviewHistory(userId, since);
         if (error) {
             if (!isMissingSchemaError(error)) console.error('[Stats] Failed to load review history', error);
@@ -63,7 +71,11 @@ export const useReviewHistory = (userId?: string) => {
         localRef.current = [...localRef.current, record].slice(-LOCAL_LIMIT);
         try { localStorage.setItem(key(userId), JSON.stringify(localRef.current)); } catch { /* unavailable */ }
         setRecords(prev => [...prev, record]);
+        setSessionAdded(n => n + 1);
     }, [userId]);
 
-    return { records, fromServer, add };
+    /** Card answers, all time: the server count plus this session's; offline — what this device keeps */
+    const totalAnswers = serverTotal !== null ? serverTotal + sessionAdded : (online ? null : records.length);
+
+    return { records, fromServer, add, totalAnswers };
 };

@@ -12,7 +12,8 @@ export const STUDY_VIEWS = new Set<ViewState>([
 const TICK_S = 5;
 /** No taps/keys/scroll for this long → not counted (the phone is lying on the table) */
 const IDLE_MS = 60_000;
-const KEEP_DAYS = 120;
+/** Kept for the all-time totals in statistics (a few bytes a day) */
+const KEEP_DAYS = 3650;
 
 const deviceId = () => {
     try {

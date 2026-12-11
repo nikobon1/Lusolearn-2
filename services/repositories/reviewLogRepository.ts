@@ -56,3 +56,7 @@ export const fetchReviewHistory = (userId: string, since: Date) =>
         .gte('reviewed_at', since.toISOString())
         .order('reviewed_at', { ascending: false })
         .limit(10000);
+
+/** How many card answers the learner has given, all time. */
+export const countReviewLogs = (userId: string) =>
+    supabase.from('review_logs').select('card_id', { count: 'exact', head: true }).eq('user_id', userId);
