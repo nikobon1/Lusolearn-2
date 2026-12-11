@@ -347,3 +347,25 @@ export const allTimeTotals = (activity: Map<string, number>, seconds: Record<str
     const minutes = Math.round(Object.values(seconds).reduce((s, v) => s + (v > 0 ? v : 0), 0) / 60);
     return { studyDays: days.length, minutes, since: firstKey ? new Date(`${firstKey}T12:00:00`) : null };
 };
+
+// ---------- Automatic pace guard ----------
+
+/** Below this first-try recall new words are cut; they come back once recall reaches PACE_RESTORE */
+export const PACE_REDUCE = 0.8;
+export const PACE_RESTORE = 0.85;
+
+export interface PaceState {
+    /** New words are reduced today */
+    reduced: boolean;
+    /** Recall share the decision was based on (null: not enough answers) */
+    share: number | null;
+}
+
+/** Today's decision. Hysteresis: once reduced, it stays so until recall reaches PACE_RESTORE. */
+export const decidePace = (acc: Accuracy, wasReduced: boolean): PaceState => {
+    if (acc.total < 20) return { reduced: false, share: null };
+    return { reduced: wasReduced ? acc.share < PACE_RESTORE : acc.share < PACE_REDUCE, share: acc.share };
+};
+
+/** New words a day while the pace is reduced: half, at least 3 (a lower setting is kept as is). */
+export const reducedNewPerDay = (newPerDay: number) => (newPerDay <= 3 ? newPerDay : Math.max(3, Math.round(newPerDay / 2)));

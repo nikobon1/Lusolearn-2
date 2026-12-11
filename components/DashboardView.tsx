@@ -4,7 +4,7 @@ import DuplicatesBanner from './DuplicatesBanner';
 import DailyPlanWidget from './DailyPlanWidget';
 import type { RouteStep } from '../domain/todayRoute';
 import StartChooser, { StartChoice } from './StartChooser';
-import type { ReviewRecord } from '../domain/stats';
+import type { PaceState, ReviewRecord } from '../domain/stats';
 import type { PracticeEntry } from '../domain/practiceLog';
 import { useFrequencyProgress } from '../hooks/useFrequencyProgress';
 import { PlanSettings, PlanSummary, sortNewCards } from '../domain/dailyPlan';
@@ -56,6 +56,8 @@ interface DashboardProps {
     reviewRecords: ReviewRecord[];
     /** Card answers, all time (statistics) */
     totalAnswers?: number | null;
+    /** Automatic pace guard (new words cut while recall is low) */
+    pace?: PaceState;
     practiceEntries: PracticeEntry[];
     onShowCards: (title: string, cards: Flashcard[]) => void;
     onPracticeCards: (cards: Flashcard[]) => void;
@@ -80,7 +82,7 @@ type StudyModeId = 'practice' | 'conjugation' | 'phrases' | 'dialogue' | 'story'
 const DashboardView: React.FC<DashboardProps> = ({
     session, user, cards, setCards, folders, setFolders,
     setView, onStartStudy, onShowStudyConfig, onOpenList, onStudySingleCard,
-    planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartFlow, onStartChoice, reviewRecords, totalAnswers, practiceEntries, onShowCards, onPracticeCards, onStudyCards, studySeconds,
+    planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartFlow, onStartChoice, reviewRecords, totalAnswers, pace, practiceEntries, onShowCards, onPracticeCards, onStudyCards, studySeconds,
     theme, toggleTheme, section, onShowHelp, onLogout
 }) => {
     const [showAdd, setShowAdd] = useState(false);
@@ -393,7 +395,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                             </div>
                         )}
                         <DailyPlanWidget summary={planSummary} settings={planSettings} onChangeSettings={onChangePlanSettings} onStart={onStartPlan}
-                            steps={routeSteps} onStep={onRouteStep} onStartFlow={onStartFlow} onMorePhrases={() => { const p = routeSteps.find(s => s.id === 'phrases'); if (p) onRouteStep(p); }} />
+                            steps={routeSteps} onStep={onRouteStep} pace={pace} onStartFlow={onStartFlow} onMorePhrases={() => { const p = routeSteps.find(s => s.id === 'phrases'); if (p) onRouteStep(p); }} />
                 </div>
                 </div>
                 )}
@@ -403,7 +405,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                     <h1 className="serif text-3xl font-bold text-slate-800 dark:text-white">{tr('Прогресс', 'Progress')}</h1>
                         <StatsWidget cards={cards} user={user} records={reviewRecords} practice={practiceEntries} markedKnown={frequencyProgress.knownKeys}
                             settings={planSettings} onChangeSettings={onChangePlanSettings} onShowCards={onShowCards} onPracticeCards={onPracticeCards}
-                            onAddWords={() => setView(ViewState.Frequency)} studySeconds={studySeconds} totalAnswers={totalAnswers} />
+                            onAddWords={() => setView(ViewState.Frequency)} studySeconds={studySeconds} totalAnswers={totalAnswers} pace={pace} />
 
                     <AppSettings theme={theme} toggleTheme={toggleTheme} onShowHelp={onShowHelp} onLogout={onLogout} />
                 </div>

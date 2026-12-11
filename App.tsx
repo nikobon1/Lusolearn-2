@@ -13,6 +13,7 @@ import { notifyError, notifyInfo, notifySuccess } from './lib/notifications';
 import { activeCards, withPaused } from './domain/paused';
 import { usePracticeLog } from './hooks/usePracticeLog';
 import { useReviewHistory } from './hooks/useReviewHistory';
+import { usePaceGuard } from './hooks/usePaceGuard';
 import { useStudyTime } from './hooks/useStudyTime';
 import { combineStudyTime, estimateFromAnswers } from './domain/studyTime';
 import { CONJUGATIONS_PER_DAY, PHRASES_PER_DAY, RouteStep, buildTodayRoute } from './domain/todayRoute';
@@ -108,9 +109,12 @@ export default function App() {
 
     // Paused cards (rare words set aside) never enter the plan or practice
     const studyableCards = useMemo(() => activeCards(cards), [cards]);
-    const plan = useDailyPlan(studyableCards, session?.user.id);
-    const practiceLog = usePracticeLog(session?.user.id);
     const reviewHistory = useReviewHistory(session?.user.id);
+    const onlineUser = !!session?.user.id && session.user.id !== 'offline';
+    /** Words forgotten more often than normal → today's new words are cut automatically */
+    const pace = usePaceGuard(reviewHistory.records, !onlineUser || reviewHistory.fromServer, session?.user.id);
+    const plan = useDailyPlan(studyableCards, session?.user.id, pace.reduced);
+    const practiceLog = usePracticeLog(session?.user.id);
     const trackedTime = useStudyTime(session?.user.id, view);
     useUiLanguage(session?.user.id);
     const studySeconds = useMemo(() => combineStudyTime(
@@ -479,7 +483,7 @@ export default function App() {
                     onOpenList={setListModalConfig} onStudySingleCard={handleStudySingleCard} theme={theme} toggleTheme={toggleTheme}
                     planSummary={plan.summary} planSettings={plan.settings} onChangePlanSettings={plan.setSettings} onStartPlan={startPlanSession}
                     routeSteps={routeSteps} onRouteStep={(step) => { setFlow(false); handleRouteStep(step); }} onStartFlow={startFlow} onStartChoice={startWith}
-                    reviewRecords={reviewHistory.records} totalAnswers={reviewHistory.totalAnswers} practiceEntries={practiceLog.entries}
+                    reviewRecords={reviewHistory.records} totalAnswers={reviewHistory.totalAnswers} pace={pace} practiceEntries={practiceLog.entries}
                     onShowCards={(title, list) => setListModalConfig({ title, filter: 'learned', cardIds: list.map(c => c.id) })}
                     onPracticeCards={(list) => { if (list.length) openStudy(list, true); }}
                     onStudyCards={handleStudyCards}

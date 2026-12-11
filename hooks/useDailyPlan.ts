@@ -5,6 +5,7 @@ import {
 } from '../domain/dailyPlan';
 import { ReviewOutcome, ReviewRating } from '../domain/srs';
 import { useFrequencyRanks } from './useFrequencyRanks';
+import { reducedNewPerDay } from '../domain/stats';
 import {
     fetchReviewLogsSince, fetchStudyPlanSettings, insertReviewLog, isMissingSchemaError, saveStudyPlanSettings,
 } from '../services/repositories/reviewLogRepository';
@@ -79,7 +80,8 @@ const isOpenAfter = (rating: string, intervalAfter: number | null | undefined) =
  * settings from `profiles.study_plan`. localStorage is a fast cache, and the only store
  * in offline mode or until the migration has been applied.
  */
-export const useDailyPlan = (cards: Flashcard[], userId?: string) => {
+/** `reduceNew`: the pace guard cut today's new words (the stored setting stays as the learner chose it) */
+export const useDailyPlan = (cards: Flashcard[], userId?: string, reduceNew = false) => {
     const online = !!userId && userId !== 'offline';
     const [state, setState] = useState<StoredPlan & { owner?: string }>(() => ({ ...readLocal(userId), owner: userId }));
     /** null = unknown yet, false = tables missing (migration not applied) */
@@ -187,9 +189,15 @@ export const useDailyPlan = (cards: Flashcard[], userId?: string) => {
         return () => clearInterval(timer);
     }, []);
 
+    /** Settings the plan is built with today: the learner's, with new words cut by the pace guard */
+    const effective = useMemo(
+        () => (reduceNew ? { ...state.settings, newPerDay: reducedNewPerDay(state.settings.newPerDay) } : state.settings),
+        [state.settings, reduceNew]
+    );
+
     const summary = useMemo(
-        () => summarizePlan(cards, progress, state.settings),
-        [cards, progress, state.settings]
+        () => summarizePlan(cards, progress, effective),
+        [cards, progress, effective]
     );
 
     /** Called for every rating: updates today's progress and writes the review log. */
@@ -238,14 +246,14 @@ export const useDailyPlan = (cards: Flashcard[], userId?: string) => {
 
     /** Rest of today's plan, excluding cards already in the session. */
     const getQueue = useCallback(
-        (exclude: Set<string> = new Set()) => buildPlanQueue(cards, progressRef.current, state.settings, exclude, 0, Date.now(), ranks),
-        [cards, state.settings, ranks]
+        (exclude: Set<string> = new Set()) => buildPlanQueue(cards, progressRef.current, effective, exclude, 0, Date.now(), ranks),
+        [cards, effective, ranks]
     );
 
     /** An extra portion of due reviews beyond today's limit. */
     const getExtraQueue = useCallback(
-        (exclude: Set<string> = new Set()) => buildPlanQueue(cards, progressRef.current, { ...state.settings, newPerDay: 0 }, exclude, PORTION_SIZE),
-        [cards, state.settings]
+        (exclude: Set<string> = new Set()) => buildPlanQueue(cards, progressRef.current, { ...effective, newPerDay: 0 }, exclude, PORTION_SIZE),
+        [cards, effective]
     );
 
     return { summary, settings: state.settings, setSettings, recordReview, getQueue, getExtraQueue, refresh: syncFromServer, todayNewIds: state.newIds };

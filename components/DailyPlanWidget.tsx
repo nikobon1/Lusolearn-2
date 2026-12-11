@@ -8,6 +8,7 @@ import { flowSteps } from './FlowGate';
 import { CEFR_LEVELS, CefrLevel } from '../domain/reviewExercise';
 
 import { tr } from '../lib/i18n';
+import { PaceState, reducedNewPerDay } from '../domain/stats';
 interface Props {
     summary: PlanSummary;
     settings: PlanSettings;
@@ -17,6 +18,8 @@ interface Props {
     onStep: (step: RouteStep) => void;
     onStartFlow: () => void;
     onMorePhrases: () => void;
+    /** Automatic pace guard: today's new words are cut */
+    pace?: PaceState;
 }
 
 const Chips: React.FC<{ options: number[]; value: number; onChange: (n: number) => void }> = ({ options, value, onChange }) => (
@@ -35,7 +38,7 @@ const STEP_ICONS: Record<RouteStep['id'], string> = { reviews: '🔁', new: '✨
  * «Занятие на сегодня»: today's route (reviews → new words → phrases → verbs) with one main button
  * that always leads to the next step.
  */
-const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings, onStart, steps, onStep, onStartFlow, onMorePhrases }) => {
+const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings, onStart, steps, onStep, onStartFlow, onMorePhrases, pace }) => {
     const [showSettings, setShowSettings] = useState(false);
     const next = nextStep(steps);
     const done = routeDone(steps);
@@ -118,6 +121,11 @@ const DailyPlanWidget: React.FC<Props> = ({ summary, settings, onChangeSettings,
                 })}
             </ol>
 
+            {pace?.reduced && reducedNewPerDay(settings.newPerDay) < settings.newPerDay && (
+                <p className="mt-3 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:bg-sky-900/20 dark:text-sky-200">
+                    📉 {tr(`Слова стали забываться чаще нормы${pace.share !== null ? ` (с первого раза ${Math.round(pace.share * 100)}%)` : ''}, поэтому сегодня новых слов меньше: ${reducedNewPerDay(settings.newPerDay)} вместо ${settings.newPerDay}. Темп вернётся сам, когда повторения устоятся.`, `Words are slipping more often than normal${pace.share !== null ? ` (${Math.round(pace.share * 100)}% on the first try)` : ''}, so there are fewer new words today: ${reducedNewPerDay(settings.newPerDay)} instead of ${settings.newPerDay}. The pace will come back on its own once reviews settle.`)}
+                </p>
+            )}
             {summary.newPaused && (
                 <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
                     {tr('Накопилось', 'There are')} {summary.totalDue} {tr('повторений — пока их больше', 'reviews piled up — while there are more than')} {BACKLOG_PAUSE_THRESHOLD}{tr(', новые слова на паузе. Разберём завал за несколько дней.', ', new words are paused. We\'ll clear the backlog over a few days.')}</p>
