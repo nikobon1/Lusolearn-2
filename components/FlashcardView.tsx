@@ -36,7 +36,7 @@ const RATING_BUTTONS: { rating: Rating; label: string; base: string; ring: strin
 
 const suggestedRating = (result: AnswerResult | null): Rating | null => {
     if (!result) return null;
-    if (result.verdict === 'correct') return 'good';
+    if (result.verdict === 'correct') return result.hinted ? 'hard' : 'good';
     if (result.verdict === 'almost') return 'hard';
     return 'again';
 };
@@ -49,11 +49,13 @@ interface Props {
     onIntro?: (known: boolean) => void;
     /** First meeting: «Не учить» — put the word on pause */
     onSkip?: () => void;
+    /** The learner's cards: known words for recognising a synonym in «как это по-португальски?» */
+    synonymPool?: Flashcard[];
     onBack: () => void;
     onUpdate: (card: Flashcard) => void;
 }
 
-const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onSkip, onBack, onUpdate }) => {
+const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onSkip, synonymPool, onBack, onUpdate }) => {
     const isIntro = exercise.type === 'intro';
     const [isFlipped, setIsFlipped] = useState(isIntro);
     const [imageFailed, setImageFailed] = useState(false);
@@ -318,6 +320,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                         exercise={exercise}
                         isPlaying={playingTarget === 'main'}
                         onPlayWord={handleMainAudio}
+                        pool={synonymPool?.map(c => ({ term: c.originalTerm, translation: c.translation }))}
                         onReveal={(result) => {
                             if (exercise.type !== 'recognition') {
                                 const expected = exercise.type === 'cloze' ? exercise.answer : card.originalTerm;
@@ -406,6 +409,13 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                                             {tr('Правильно:', 'Correct:')} <span className="font-bold text-slate-800 dark:text-white">{answerResult.expected}</span>
                                             {answerResult.given && <> · {answerResult.spoken ? tr('распознано', 'recognised') : tr('ваш ответ', 'your answer')}: <span className="line-through decoration-rose-400">{answerResult.given}</span></>}
+                                        </p>
+                                    )}
+                                    {answerResult.synonym && (
+                                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                                            {answerResult.verdict === 'correct'
+                                                ? tr(`Со второй попытки: сначала был синоним «${answerResult.synonym}»${answerResult.hinted ? ' и подсказка' : ''}.`, `On the second try: first came the synonym “${answerResult.synonym}”${answerResult.hinted ? ' and the hint' : ''}.`)
+                                                : tr(`Ваш вариант «${answerResult.synonym}» тоже подходит по смыслу — запомните и это слово.`, `Your “${answerResult.synonym}” fits the meaning too — remember this word as well.`)}
                                         </p>
                                     )}
                                     {exercise.type === 'cloze' && (

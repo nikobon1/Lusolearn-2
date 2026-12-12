@@ -322,6 +322,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                     onResult={handleResult}
                     onIntro={handleIntro}
                     onSkip={onSetPaused && !practice ? handleSkip : undefined}
+                    synonymPool={distractorPool}
                     onBack={onComplete}
                     onUpdate={onUpdateCard}
                 />
