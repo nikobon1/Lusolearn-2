@@ -5,6 +5,8 @@ import { useSpeechRecording } from '../hooks/useSpeechRecording';
 import { BrainIcon, LoaderIcon, MicIcon, VolumeIcon } from './Icons';
 import VoiceMeter from './VoiceMeter';
 import { sounds } from '../lib/sounds';
+import { SynonymHit, WordMeaning, findSynonym, letterHint } from '../domain/synonyms';
+import { loadFrequencyDictionary } from '../domain/frequencyDictionary';
 
 import { tr } from '../lib/i18n';
 export interface AnswerResult {
@@ -15,6 +17,10 @@ export interface AnswerResult {
     spoken?: boolean;
     /** Right word, only accents differ — counted as correct, the spelling is shown */
     accentOnly?: boolean;
+    /** First answered with a synonym (another word with this meaning), then tried again */
+    synonym?: string;
+    /** The first-letter hint was opened */
+    hinted?: boolean;
 }
 
 interface Props {
@@ -23,6 +29,8 @@ interface Props {
     onReveal: (result?: AnswerResult) => void;
     onPlayWord: (e: React.MouseEvent) => void;
     isPlaying: boolean;
+    /** The learner's cards — known words for recognising a synonym */
+    pool?: WordMeaning[];
 }
 
 const CardImage: React.FC<{ card: Flashcard; compact?: boolean }> = ({ card, compact }) => {
@@ -53,8 +61,23 @@ const AnswerBox: React.FC<{
     expected: string;
     onReveal: (result?: AnswerResult) => void;
     allowVoice?: boolean;
-}> = ({ expected, onReveal, allowVoice }) => {
+    /** Production: another word with the same meaning isn't a mistake — the learner gets a second try */
+    findSyn?: (given: string) => SynonymHit | null;
+}> = ({ expected, onReveal, allowVoice, findSyn }) => {
     const [value, setValue] = useState('');
+    const [syn, setSyn] = useState<SynonymHit | null>(null);
+    const [hinted, setHinted] = useState(false);
+    /** A synonym: say so and ask again instead of counting a mistake */
+    const trySynonym = (given: string) => {
+        const hit = findSyn?.(given);
+        if (!hit || hit.term === syn?.term) return false;
+        setSyn(hit);
+        setValue('');
+        sounds.almost();
+        inputRef.current?.focus({ preventScroll: true });
+        return true;
+    };
+    const extra = () => (syn ? { synonym: syn.term, hinted } : {});
     const inputRef = useRef<HTMLInputElement>(null);
     const speech = useSpeechRecording();
 
@@ -80,14 +103,16 @@ const AnswerBox: React.FC<{
         const containsAnswer = (plain(expected).length > 0 && said.includes(` ${plain(expected)} `))
             || (expected.includes('…') && checkCardAnswer(speech.result.heard, expected).verdict === 'correct');
         const verdict: AnswerVerdict = containsAnswer || score >= 85 ? 'correct' : score >= 60 ? 'almost' : 'wrong';
+        if (verdict === 'wrong' && trySynonym(speech.result.heard)) return;
         if (verdict === 'correct') sounds.success(); else if (verdict === 'almost') sounds.almost(); else sounds.error();
-        onReveal({ verdict, given: speech.result.heard, expected, spoken: true });
+        onReveal({ verdict, given: speech.result.heard, expected, spoken: true, ...extra() });
     }, [speech.result]);
 
     const submit = () => {
         if (!value.trim()) return;
         const { verdict, accentOnly } = checkCardAnswer(value, expected);
-        onReveal({ verdict, accentOnly, given: value.trim(), expected });
+        if (verdict === 'wrong' && trySynonym(value)) return;
+        onReveal({ verdict, accentOnly, given: value.trim(), expected, ...extra() });
     };
 
     const toggleVoice = async () => {
@@ -97,6 +122,14 @@ const AnswerBox: React.FC<{
 
     return (
         <div className="w-full max-w-sm space-y-3" onClick={e => e.stopPropagation()}>
+            {syn && (
+                <div role="status" className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-left text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-900/20 dark:text-sky-100">
+                    <p>{tr('≈ ', '≈ ')}<b>{syn.term}</b>{tr(` — тоже «${syn.meaning}», верно по смыслу. Но здесь загадано другое слово — попробуйте ещё.`, ` also means “${syn.meaning}” — right meaning. But another word is asked for here — try again.`)}</p>
+                    {hinted
+                        ? <p className="mt-1.5 font-mono text-base font-bold tracking-wide text-sky-800 dark:text-sky-200">{letterHint(expected)}</p>
+                        : <button onClick={() => { setHinted(true); inputRef.current?.focus({ preventScroll: true }); }} className="mt-1 font-bold text-sky-700 underline underline-offset-2 dark:text-sky-300">{tr('💡 Подсказка: первая буква', '💡 Hint: first letter')}</button>}
+                </div>
+            )}
             <div className="flex gap-2">
                 <input
                     ref={inputRef}
@@ -130,7 +163,7 @@ const AnswerBox: React.FC<{
             )}
             {speech.error && <p className="text-center text-sm text-rose-600 dark:text-rose-400">{speech.error}</p>}
             <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => onReveal()} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600">
+                <button onClick={() => onReveal(syn ? { verdict: 'wrong', given: '', expected, ...extra() } : undefined)} className="rounded-2xl bg-slate-100 py-3 font-bold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600">
                     {tr('Не помню', 'Don\'t remember')}</button>
                 <button onClick={submit} disabled={!value.trim()} className="rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700 disabled:opacity-40">
                     {tr('Проверить', 'Check')}</button>
@@ -177,7 +210,15 @@ const ChoiceFront: React.FC<{ card: Flashcard; exercise: Extract<Exercise, { typ
     );
 };
 
-const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, isPlaying }) => {
+const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, isPlaying, pool = [] }) => {
+    // Known words with translations: the learner's cards + the frequency dictionary
+    const [dictionary, setDictionary] = useState<WordMeaning[]>([]);
+    useEffect(() => {
+        if (exercise.type !== 'production') return;
+        loadFrequencyDictionary().then(d => setDictionary(d.map(e => ({ term: e.w, translation: e.ru })))).catch(() => { /* synonyms just won't be recognised */ });
+    }, [exercise.type]);
+    const findSyn = (given: string) => findSynonym(given, { term: card.originalTerm, translation: card.translation }, [...pool, ...dictionary]);
+
     if (exercise.type === 'production') {
         return (
             <div className="absolute inset-0 flex flex-col bg-white dark:bg-slate-800">
@@ -185,7 +226,7 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
                 <div className="flex flex-1 flex-col items-center justify-start overflow-y-auto p-6 text-center [@media(max-height:620px)]:pt-16 md:justify-center">
                     <ExerciseLabel>{tr('Как это по-португальски?', 'How do you say it in Portuguese?')}</ExerciseLabel>
                     <h2 className="mb-6 text-3xl font-bold text-slate-800 dark:text-white">{card.translation}</h2>
-                    <AnswerBox expected={card.originalTerm} onReveal={onReveal} allowVoice />
+                    <AnswerBox expected={card.originalTerm} onReveal={onReveal} allowVoice findSyn={findSyn} />
                 </div>
             </div>
         );
