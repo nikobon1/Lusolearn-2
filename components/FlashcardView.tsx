@@ -5,6 +5,7 @@ import { Flashcard, Example, Pattern } from '../types';
 import { VolumeIcon, BookIcon, XIcon, HomeIcon, GridIcon, LoaderIcon, MicIcon } from './Icons';
 import { playAudio, getOrGenerateAudio, preloadAudio, preloadCachedAudio, translateExplanationToRussian } from '../services/geminiService';
 import PronunciationModal from './PronunciationModal';
+import GrammarNote from './GrammarNote';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../domain/frequencyDictionary';
 import { Exercise } from '../domain/reviewExercise';
@@ -516,7 +517,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                 <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-sm text-amber-900/80 dark:text-amber-100/80 border border-amber-100 dark:border-amber-800/30">
                                     <div className="flex items-center gap-2 mb-2 text-amber-600 dark:text-amber-400 font-bold uppercase text-xs">
                                         <BookIcon className="w-3 h-3" /> {tr('Грамматика', 'Grammar')}</div>
-                                    {card.grammarNotes}
+                                    <GrammarNote text={card.grammarNotes} />
                                 </div>
                             )}
 
