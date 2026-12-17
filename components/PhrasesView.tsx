@@ -9,6 +9,8 @@ import { describeAiError } from '../services/client';
 import { notifyError, notifySuccess } from '../lib/notifications';
 import { CheckCircleIcon, LoaderIcon, MicIcon, PlusIcon, SparklesIcon, VolumeIcon, XIcon } from './Icons';
 import PronunciationModal from './PronunciationModal';
+import VoiceMeter from './VoiceMeter';
+import { useSpeechRecording } from '../hooks/useSpeechRecording';
 import type { PracticeLog } from '../hooks/usePracticeLog';
 import { useCustomPhrases } from '../hooks/useCustomPhrases';
 import type { CefrLevel } from '../domain/reviewExercise';
@@ -273,11 +275,13 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
 
     const record = (item: PhraseDrillItem, verdict: Verdict) => practice.record('phrase', item.key, verdict);
 
-    const check = (giveUp = false) => {
+    const check = (giveUp = false, spoken?: { heard: string; score: number }) => {
         if (!current || checked) return;
-        const given = giveUp ? '' : value.trim();
+        const given = giveUp ? '' : spoken ? spoken.heard.trim() : value.trim();
         if (!giveUp && !given) return;
         const result = giveUp ? { verdict: 'wrong' as Verdict, bySlot: false } : checkSentenceDetailed(given, current.example.pt, current.template.pt);
+        // Speech recognition loses punctuation and sometimes accents: a close whole-sentence match counts
+        if (spoken && result.verdict !== 'correct' && spoken.score >= 85) result.verdict = 'correct';
         const verdict = result.verdict;
         checkedAt.current = Date.now();
         setChecked({ verdict, given, bySlot: result.bySlot });
@@ -294,6 +298,20 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
     };
 
     /** "My answer is also right": count it, drop the retry. */
+    // Answer by voice: recorded speech is transcribed and checked like a typed answer
+    const speech = useSpeechRecording();
+    const toggleVoice = async () => {
+        if (!current) return;
+        if (speech.isRecording) await speech.stopAndEvaluate(current.example.pt);
+        else await speech.startRecording({ autoStopText: current.example.pt });
+    };
+    useEffect(() => {
+        if (!speech.result || !current || checked) return;
+        setValue(speech.result.heard);
+        check(false, { heard: speech.result.heard, score: speech.result.score });
+    }, [speech.result]);
+    useEffect(() => { speech.reset(); }, [index]);
+
     const acceptMine = () => {
         if (!current || !checked || checked.verdict !== 'wrong') return;
         setChecked({ ...checked, verdict: 'correct', overridden: true });
@@ -367,14 +385,23 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                         <p className="mb-4 text-2xl font-bold text-slate-800 dark:text-white">{current.example.ru}</p>
                         <p className="mb-4 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-slate-700/40 dark:text-slate-300">
                             {tr('Шаблон:', 'Template:')} <span className="font-serif font-bold text-slate-800 dark:text-white">{t.pt}</span>
-                            <span className="mt-0.5 block text-xs text-slate-400">{tr('Напишите всю фразу или только то, что стоит вместо «…»', 'Write the whole phrase or just what goes in place of “…”')}</span>
+                            <span className="mt-0.5 block text-xs text-slate-400">{tr('Напишите или скажите 🎤 всю фразу или только то, что стоит вместо «…»', 'Type or say 🎤 the whole phrase or just what goes in place of “…”')}</span>
                         </p>
 
                         {!checked ? (
                             <div className="space-y-2">
-                                <input ref={inputRef} value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') check(); }}
-                                    placeholder={tr('Фраза по-португальски', 'Phrase in Portuguese')} autoComplete="off" autoCorrect="off" spellCheck={false} lang="pt-PT"
-                                    className="w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 text-lg text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" />
+                                <div className="flex gap-2">
+                                    <input ref={inputRef} value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') check(); }}
+                                        placeholder={tr('Фраза по-португальски', 'Phrase in Portuguese')} autoComplete="off" autoCorrect="off" spellCheck={false} lang="pt-PT"
+                                        className="min-w-0 flex-1 rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 text-lg text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" />
+                                    <button onClick={toggleVoice} disabled={speech.isProcessing}
+                                        title={speech.isRecording ? tr('Остановить запись', 'Stop recording') : tr('Ответить голосом', 'Answer by voice')}
+                                        className={`flex h-[56px] w-[56px] flex-shrink-0 items-center justify-center rounded-2xl text-white transition-colors ${speech.isRecording ? 'animate-pulse bg-rose-500' : speech.isProcessing ? 'bg-slate-300 dark:bg-slate-600' : 'bg-violet-600 hover:bg-violet-700'}`}>
+                                        {speech.isProcessing ? <LoaderIcon className="h-5 w-5 animate-spin" /> : speech.isRecording ? <span className="h-4 w-4 rounded-sm bg-white" /> : <MicIcon className="h-5 w-5" />}
+                                    </button>
+                                </div>
+                                {(speech.isRecording || speech.isProcessing) && <VoiceMeter level={speech.level} voiceDetected={speech.voiceDetected} processing={speech.isProcessing} autoStop />}
+                                {speech.error && <p className="text-center text-sm text-rose-600 dark:text-rose-400">{speech.error}</p>}
                                 {showHint && <p className="text-sm text-slate-500">{tr('Подсказка:', 'Hint:')} <span className="font-serif text-base font-bold tracking-wide text-slate-700 dark:text-slate-200">{phraseHint(t.pt, current.example.pt)}</span></p>}
                                 <div className="grid grid-cols-3 gap-2">
                                     <button onClick={() => check(true)} className="rounded-2xl bg-slate-100 py-3 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">{tr('Не знаю', 'I don\'t know')}</button>
