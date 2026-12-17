@@ -88,7 +88,8 @@ export const buildCardDetailsRequest = (word: string, meaning?: string, explanat
        Example for "o pão": "a loaf of bread on a cutting board"; for "sentar-se": "a man in the middle of sitting down on a chair".
     3a. For abstract words, describe a simple everyday situation that makes the meaning obvious.
     3b. Never ask for text, letters or signs in the picture.
-    4. Grammar notes in ${explanationLang}.
+    4. Grammar notes in ${explanationLang}: short and scannable, at most 5 points, each on its own line starting with "- ". No long paragraphs.
+       If the word changes by gender/number, give one line per form, e.g. "- м.р. ед.ч.: bom (o bom aluno — хороший ученик)".
     5. Frequency rank estimate.
     6. Conjugation if verb (Present, Perf, Imperf, Future).
       `;

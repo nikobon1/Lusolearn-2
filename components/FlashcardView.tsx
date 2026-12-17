@@ -5,6 +5,7 @@ import { Flashcard, Example, Pattern } from '../types';
 import { VolumeIcon, BookIcon, XIcon, HomeIcon, GridIcon, LoaderIcon, MicIcon } from './Icons';
 import { playAudio, getOrGenerateAudio, preloadAudio, preloadCachedAudio, translateExplanationToRussian } from '../services/geminiService';
 import PronunciationModal from './PronunciationModal';
+import GrammarNote from './GrammarNote';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../domain/frequencyDictionary';
 import { Exercise } from '../domain/reviewExercise';
@@ -398,7 +399,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                             {answerResult && (
                                 <div className={`p-4 rounded-2xl border ${answerResult.verdict === 'correct' ? 'bg-emerald-50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800' : answerResult.verdict === 'almost' ? 'bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800' : 'bg-rose-50 border-rose-200 dark:bg-rose-900/20 dark:border-rose-800'}`}>
                                     <p className={`font-bold ${answerResult.verdict === 'correct' ? 'text-emerald-700 dark:text-emerald-300' : answerResult.verdict === 'almost' ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300'}`}>
-                                        {answerResult.verdict === 'correct' ? tr('✓ Верно!', '✓ Correct!') : answerResult.verdict === 'almost' ? tr('≈ Почти! Обратите внимание на написание', '≈ Almost! Check the spelling') : answerResult.given ? tr('✗ Не совсем', '✗ Not quite') : tr('Правильный ответ', 'Correct answer')}
+                                        {answerResult.verdict === 'correct' ? tr('✓ Верно!', '✓ Correct!') : answerResult.verdict === 'almost' ? (answerResult.partial ? tr('≈ Почти! Слова верные, но нужен весь шаблон', '≈ Almost! The words are right, but the whole template is needed') : tr('≈ Почти! Обратите внимание на написание', '≈ Almost! Check the spelling')) : answerResult.given ? tr('✗ Не совсем', '✗ Not quite') : tr('Правильный ответ', 'Correct answer')}
                                     </p>
                                     {answerResult.verdict === 'correct' && answerResult.accentOnly && (
                                         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
@@ -516,7 +517,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                 <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-sm text-amber-900/80 dark:text-amber-100/80 border border-amber-100 dark:border-amber-800/30">
                                     <div className="flex items-center gap-2 mb-2 text-amber-600 dark:text-amber-400 font-bold uppercase text-xs">
                                         <BookIcon className="w-3 h-3" /> {tr('Грамматика', 'Grammar')}</div>
-                                    {card.grammarNotes}
+                                    <GrammarNote text={card.grammarNotes} />
                                 </div>
                             )}
 
