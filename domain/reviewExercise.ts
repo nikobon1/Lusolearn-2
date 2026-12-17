@@ -61,7 +61,7 @@ const levenshtein = (a: string, b: string): number => {
  * and a phrase template with «…» accepts the frame alone or the frame with any words in the slot.
  * (The conjugation trainer keeps accents strict: falamos ≠ falámos.)
  */
-export const checkCardAnswer = (input: string, expected: string): { verdict: AnswerVerdict; accentOnly: boolean } => {
+export const checkCardAnswer = (input: string, expected: string): { verdict: AnswerVerdict; accentOnly: boolean; partial?: boolean } => {
     const given = normalize(input);
     if (!given) return { verdict: 'wrong', accentOnly: false };
     if (expected.includes('…')) {
@@ -70,12 +70,26 @@ export const checkCardAnswer = (input: string, expected: string): { verdict: Ans
         const fits = (g: string, p: string, q: string) => g.startsWith(p) && g.endsWith(q) && g.length >= p.length + q.length;
         if (fits(given, pre, post) || given === normalize(expected)) return { verdict: 'correct', accentOnly: false };
         if (fits(removeAccents(given), removeAccents(pre), removeAccents(post))) return { verdict: 'correct', accentOnly: true };
+        // Only part of the frame around the filler ("para dois" for «Uma mesa para …, por favor.») → almost:
+        // the words are right, but the card teaches the whole template
+        if (partOfFrame(given, pre, post)) return { verdict: 'almost', accentOnly: false, partial: true };
     }
     const verdict = checkAnswer(input, expected);
     if (verdict !== 'almost') return { verdict, accentOnly: false };
     const target = normalize(expected);
     const accentOnly = [given, stripArticle(given)].some(g => [target, stripArticle(target)].some(v => removeAccents(g) === removeAccents(v)));
     return accentOnly ? { verdict: 'correct', accentOnly: true } : { verdict: 'almost', accentOnly: false };
+};
+
+/** The answer = an end of the frame's first half + some filler + a start of its second half, with at least one frame word. */
+const partOfFrame = (given: string, pre: string, post: string): boolean => {
+    const g = removeAccents(given).split(' ');
+    const p = removeAccents(pre).split(' ').filter(Boolean), q = removeAccents(post).split(' ').filter(Boolean);
+    let head = 0;
+    for (let k = Math.min(p.length, g.length); k > 0; k--) if (p.slice(-k).join(' ') === g.slice(0, k).join(' ')) { head = k; break; }
+    let tail = 0;
+    for (let k = Math.min(q.length, g.length - head); k > 0; k--) if (q.slice(0, k).join(' ') === g.slice(g.length - k).join(' ')) { tail = k; break; }
+    return head + tail > 0 && g.length - head - tail > 0;
 };
 
 export const checkAnswer = (input: string, expected: string): AnswerVerdict => {

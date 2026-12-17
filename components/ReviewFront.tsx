@@ -17,6 +17,8 @@ export interface AnswerResult {
     spoken?: boolean;
     /** Right word, only accents differ — counted as correct, the spelling is shown */
     accentOnly?: boolean;
+    /** Phrase template: only part of the frame around the filler */
+    partial?: boolean;
     /** First answered with a synonym (another word with this meaning), then tried again */
     synonym?: string;
     /** The first-letter hint was opened */
@@ -110,9 +112,9 @@ const AnswerBox: React.FC<{
 
     const submit = () => {
         if (!value.trim()) return;
-        const { verdict, accentOnly } = checkCardAnswer(value, expected);
+        const { verdict, accentOnly, partial } = checkCardAnswer(value, expected);
         if (verdict === 'wrong' && trySynonym(value)) return;
-        onReveal({ verdict, accentOnly, given: value.trim(), expected, ...extra() });
+        onReveal({ verdict, accentOnly, partial, given: value.trim(), expected, ...extra() });
     };
 
     const toggleVoice = async () => {
@@ -225,7 +227,10 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
                 <CardImage card={card} compact />
                 <div className="flex flex-1 flex-col items-center justify-start overflow-y-auto p-6 text-center [@media(max-height:620px)]:pt-16 md:justify-center">
                     <ExerciseLabel>{tr('Как это по-португальски?', 'How do you say it in Portuguese?')}</ExerciseLabel>
-                    <h2 className="mb-6 text-3xl font-bold text-slate-800 dark:text-white">{card.translation}</h2>
+                    <h2 className={`${card.originalTerm.includes('…') ? 'mb-2' : 'mb-6'} text-3xl font-bold text-slate-800 dark:text-white`}>{card.translation}</h2>
+                    {card.originalTerm.includes('…') && (
+                        <p className="mb-5 text-sm text-slate-500 dark:text-slate-400">{tr('Напишите весь шаблон. Вместо «…» — любые слова, или оставьте «…».', 'Write the whole template. Put any words in place of “…”, or leave “…”.')}</p>
+                    )}
                     <AnswerBox expected={card.originalTerm} onReveal={onReveal} allowVoice findSyn={findSyn} />
                 </div>
             </div>
