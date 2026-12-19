@@ -48,7 +48,7 @@ interface Props {
     onResult: (rating: 'again' | 'hard' | 'good' | 'easy') => void;
     /** First meeting with a new word: true = «Уже знаю», false = «Запомнил, дальше» */
     onIntro?: (known: boolean) => void;
-    /** First meeting: «Не учить» — put the word on pause */
+    /** «Не учить это слово» — put the word on pause (on any card: first meeting, exercise or answer) */
     onSkip?: () => void;
     /** The learner's cards: known words for recognising a synonym in «как это по-португальски?» */
     synonymPool?: Flashcard[];
@@ -331,6 +331,13 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                         }}
                     />
                 )}
+                {!isFlipped && onSkip && (
+                    <div className="pointer-events-none absolute bottom-3 left-0 z-10 flex w-full justify-center">
+                        <button onClick={(e) => { e.stopPropagation(); onSkip(); }} className="pointer-events-auto rounded-full px-3 py-1 text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                    ⏸ {tr('Не учить это слово', 'Don\'t learn this word')}
+                                </button>
+                    </div>
+                )}
 
                 {/* BACK SIDE (Details) */}
                 {isFlipped && (
@@ -566,6 +573,11 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                     {label}
                                 </button>
                             ))}
+                            {onSkip && (
+                                <button onClick={(e) => { e.stopPropagation(); onSkip(); }} className="col-span-2 -mb-2 -mt-1 py-1 text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                    ⏸ {tr('Не учить это слово', 'Don\'t learn this word')}
+                                </button>
+                            )}
                         </div>
                         )}
                     </div>
