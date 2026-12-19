@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Flashcard } from '../types';
-import { AnswerVerdict, Exercise, checkCardAnswer } from '../domain/reviewExercise';
+import { AnswerVerdict, Exercise, checkCardAnswer, clozeHint } from '../domain/reviewExercise';
 import { useSpeechRecording } from '../hooks/useSpeechRecording';
 import { BrainIcon, LoaderIcon, MicIcon, VolumeIcon } from './Icons';
 import VoiceMeter from './VoiceMeter';
@@ -65,7 +65,9 @@ const AnswerBox: React.FC<{
     allowVoice?: boolean;
     /** Production: another word with the same meaning isn't a mistake — the learner gets a second try */
     findSyn?: (given: string) => SynonymHit | null;
-}> = ({ expected, onReveal, allowVoice, findSyn }) => {
+    /** The learner opened a hint outside the box (cloze letters) — a right answer then suggests «С трудом» */
+    usedHint?: boolean;
+}> = ({ expected, onReveal, allowVoice, findSyn, usedHint }) => {
     const [value, setValue] = useState('');
     const [syn, setSyn] = useState<SynonymHit | null>(null);
     const [hinted, setHinted] = useState(false);
@@ -79,7 +81,7 @@ const AnswerBox: React.FC<{
         inputRef.current?.focus({ preventScroll: true });
         return true;
     };
-    const extra = () => (syn ? { synonym: syn.term, hinted } : {});
+    const extra = () => (syn ? { synonym: syn.term, hinted: hinted || usedHint } : usedHint ? { hinted: true } : {});
     const inputRef = useRef<HTMLInputElement>(null);
     const speech = useSpeechRecording();
 
@@ -212,7 +214,26 @@ const ChoiceFront: React.FC<{ card: Flashcard; exercise: Extract<Exercise, { typ
     );
 };
 
+/** Cloze hint: hidden until tapped, then the first 1–3 letters of the missing word (the translation would repeat the task) */
+const ClozeHint: React.FC<{ answer: string; lemmaHint?: string; onOpen: () => void }> = ({ answer, lemmaHint, onOpen }) => {
+    const [open, setOpen] = useState(false);
+    if (!open) {
+        return (
+            <button onClick={e => { e.stopPropagation(); setOpen(true); onOpen(); }}
+                className="mb-6 rounded-xl bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-800 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-300 dark:hover:bg-amber-900/40">
+                {tr('💡 Подсказка', '💡 Hint')}</button>
+        );
+    }
+    return (
+        <p className="mb-6 rounded-xl bg-amber-50 px-3 py-1.5 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+            {tr('Подсказка:', 'Hint:')} <span className="font-mono text-base font-bold tracking-wide">{clozeHint(answer)}</span>
+            {lemmaHint ? <> · {tr('форма от', 'a form of')} <span className="font-semibold">{lemmaHint}</span></> : null}
+        </p>
+    );
+};
+
 const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, isPlaying, pool = [] }) => {
+    const [clozeHinted, setClozeHinted] = useState(false);
     // Known words with translations: the learner's cards + the frequency dictionary
     const [dictionary, setDictionary] = useState<WordMeaning[]>([]);
     useEffect(() => {
@@ -249,10 +270,8 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
                         {exercise.after}
                     </p>
                     <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">{exercise.translation}</p>
-                    <p className="mb-6 rounded-xl bg-amber-50 px-3 py-1.5 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-                        {tr('Подсказка:', 'Hint:')} {card.translation}{exercise.lemmaHint ? <> · <span className="font-semibold">{exercise.lemmaHint}</span> {tr('(нужна форма)', '(the right form is needed)')}</> : null}
-                    </p>
-                    <AnswerBox expected={exercise.answer} onReveal={onReveal} allowVoice />
+                    <ClozeHint answer={exercise.answer} lemmaHint={exercise.lemmaHint} onOpen={() => setClozeHinted(true)} />
+                    <AnswerBox expected={exercise.answer} onReveal={onReveal} allowVoice usedHint={clozeHinted} />
                 </div>
             </div>
         );
