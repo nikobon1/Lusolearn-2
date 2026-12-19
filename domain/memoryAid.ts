@@ -24,14 +24,3 @@ export const needsMemoryAid = (card: Flashcard, misses: number, now = Date.now()
     if (!aid) return true;
     return !!aid.skipped && now - aid.at > SKIP_PAUSE_DAYS * DAY;
 };
-
-/** Cards that need a «Разбор» now → how many times each was missed (for the message) */
-export const cardsNeedingAid = (records: ReviewRecord[], cards: Flashcard[], now = Date.now()): Map<string, number> => {
-    const misses = missCounts(records);
-    const out = new Map<string, number>();
-    for (const c of cards) {
-        const n = misses.get(c.id) || 0;
-        if (needsMemoryAid(c, n, now)) out.set(c.id, Math.max(n, c.fsrs?.lapses ?? 0));
-    }
-    return out;
-};
