@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Flashcard } from '../types';
 import { TrophyIcon, HomeIcon, CheckCircleIcon } from './Icons';
 import FlashcardView from './FlashcardView';
-import { updateFlashcardSrs } from '../services/repositories/flashcardsRepository';
+import MemoryAidView from './MemoryAidView';
+import { MemoryAid } from '../types';
+import { updateFlashcardMemoryAid, updateFlashcardSrs } from '../services/repositories/flashcardsRepository';
 import { CefrLevel, Exercise, buildChoice, chooseExercise } from '../domain/reviewExercise';
 import { ReviewOutcome, ReviewRating, getReviewOutcome } from '../domain/srs';
 import { PORTION_SIZE, isNewCard, uniqueByTerm } from '../domain/dailyPlan';
@@ -33,6 +35,8 @@ interface StudyContainerProps {
     userId?: string;
     /** «Не учить»: put the word on pause (kept, but out of plans and reviews) */
     onSetPaused?: (ids: string[], paused: boolean) => Promise<void>;
+    /** Words that won't stick (id → times missed): a «Разбор» comes before their exercise */
+    aidNeeded?: Map<string, number>;
 }
 
 /** A card answered "again" comes back after this many other cards in the same session. */
@@ -48,7 +52,7 @@ interface QueueItem {
      * verify — after «Уже знаю»: recall the word yourself from the translation. Only a correct answer
      * sends it to the long interval; a miss makes it an ordinary new word.
      */
-    stage?: 'intro' | 'quiz' | 'verify';
+    stage?: 'intro' | 'quiz' | 'verify' | 'aid';
 }
 
 /** The check of a new word comes after this many other cards. */
@@ -64,9 +68,12 @@ const pluralCards = (n: number) => {
 };
 
 const StudyContainer: React.FC<StudyContainerProps> = ({
-    cards, onComplete, nextLabel, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = [], onSetPaused
+    cards, onComplete, nextLabel, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = [], onSetPaused, aidNeeded
 }) => {
-    const toItem = (card: Flashcard): QueueItem => ({ card, attempt: 0, stage: !showCardFirst && isNewCard(card) ? 'intro' : undefined });
+    const toItem = (card: Flashcard): QueueItem => ({
+        card, attempt: 0,
+        stage: showCardFirst ? undefined : isNewCard(card) ? 'intro' : aidNeeded?.has(card.id) ? 'aid' : undefined,
+    });
     const [queue, setQueue] = useState<QueueItem[]>(() => cards.map(toItem));
     const [currentIndex, setCurrentIndex] = useState(0);
     const [phase, setPhase] = useState<'card' | 'checkpoint' | 'finished'>('card');
@@ -96,6 +103,16 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
         const check: QueueItem = { card: current.card, attempt: 0, stage: known ? 'verify' : 'quiz' };
         setQueue([...queue.slice(0, insertAt), check, ...queue.slice(insertAt)]);
         setCurrentIndex(i => i + 1);
+    };
+
+    /** «Разбор» finished or skipped: save the hook on the card, then the usual exercise for this word */
+    const handleAid = (aid: MemoryAid) => {
+        const updated = { ...current.card, memoryAid: aid };
+        onUpdateCard(updated);
+        if (userId && userId !== 'offline') {
+            updateFlashcardMemoryAid(updated.id, aid).then(({ error }) => { if (error) console.error('Failed to save memory aid:', error); });
+        }
+        setQueue(q => q.map((item, i) => (i === currentIndex ? { ...item, card: updated, stage: undefined } : item.card.id === updated.id ? { ...item, card: { ...item.card, memoryAid: aid } } : item)));
     };
 
     /** «Не учить»: the word goes on pause and leaves this session; nothing is rated */
@@ -315,6 +332,9 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                 <span className="text-xs font-bold text-slate-400">{practice ? `${currentIndex}/${queue.length}` : `${portionDone}/${portionTotal}`}</span>
             </div>
             <div className="min-h-0 flex-1">
+                {current.stage === 'aid' ? (
+                    <MemoryAidView key={`aid-${current.card.id}`} card={current.card} misses={aidNeeded?.get(current.card.id) ?? 4} onDone={handleAid} />
+                ) : (
                 <FlashcardView
                     key={`${current.card.id}-${current.attempt}-${current.stage || ''}`}
                     card={current.card}
@@ -326,6 +346,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                     onBack={onComplete}
                     onUpdate={onUpdateCard}
                 />
+                )}
             </div>
         </div>
     );

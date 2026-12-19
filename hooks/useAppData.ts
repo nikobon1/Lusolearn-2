@@ -307,6 +307,7 @@ export const useAppData = (session: Session | null, offlineMode: boolean) => {
                         easeFactor: row.ease_factor,
                         nextReviewDate: row.next_review_date,
                         fsrs: row.fsrs || undefined,
+                        memoryAid: row.memory_aid || undefined,
                         createdAt: new Date(row.created_at).getTime(),
                         difficulty: row.difficulty || Difficulty.New,
                         definition: row.definition,

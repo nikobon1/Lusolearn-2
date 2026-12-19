@@ -60,8 +60,22 @@ export interface Flashcard {
   easeFactor: number; // SM-2 Ease factor (starts at 2.5)
   /** FSRS memory state (stability, difficulty…); absent until the first review with FSRS */
   fsrs?: import('./domain/fsrs').FsrsState;
+  /** «Разбор» of a word that won't stick: a sound-alike hook and the learner's own sentence */
+  memoryAid?: MemoryAid;
   
   createdAt: number;
+}
+
+export interface MemoryAid {
+  /** Native-language word that sounds like the Portuguese one (keyword method) */
+  keyword?: string;
+  /** Short scene linking the keyword with the meaning */
+  scene?: string;
+  /** The learner's own sentence with the word, corrected */
+  sentence?: { pt: string; ru: string };
+  /** Both steps skipped — offered again later */
+  skipped?: boolean;
+  at: number;
 }
 
 export interface Folder {

@@ -87,3 +87,18 @@ export const updateFlashcardExamples = async (cardId: string, examples: Flashcar
         .update({ examples })
         .eq('id', cardId);
 };
+
+/** Set once the database reports that flashcards.memory_aid doesn't exist (migration 20261219_memory_aid.sql). */
+let memoryAidColumnMissing = false;
+
+/** «Разбор» result of a hard word; without the column it lives only in this session */
+export const updateFlashcardMemoryAid = async (cardId: string, memoryAid: Flashcard['memoryAid']) => {
+    if (memoryAidColumnMissing) return { error: null };
+    const result = await supabase.from('flashcards').update({ memory_aid: memoryAid ?? null }).eq('id', cardId);
+    if (result.error && /memory_aid/i.test(result.error.message || '')) {
+        memoryAidColumnMissing = true;
+        console.warn('[Aid] flashcards.memory_aid column is missing. Run supabase/migrations/20261219_memory_aid.sql.');
+        return { error: null };
+    }
+    return result;
+};
