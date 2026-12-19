@@ -4,6 +4,7 @@ import { TrophyIcon, HomeIcon, CheckCircleIcon } from './Icons';
 import FlashcardView from './FlashcardView';
 import MemoryAidView from './MemoryAidView';
 import { MemoryAid } from '../types';
+import { needsMemoryAid } from '../domain/memoryAid';
 import { updateFlashcardMemoryAid, updateFlashcardSrs } from '../services/repositories/flashcardsRepository';
 import { CefrLevel, Exercise, buildChoice, chooseExercise } from '../domain/reviewExercise';
 import { ReviewOutcome, ReviewRating, getReviewOutcome } from '../domain/srs';
@@ -35,8 +36,8 @@ interface StudyContainerProps {
     userId?: string;
     /** «Не учить»: put the word on pause (kept, but out of plans and reviews) */
     onSetPaused?: (ids: string[], paused: boolean) => Promise<void>;
-    /** Words that won't stick (id → times missed): a «Разбор» comes before their exercise */
-    aidNeeded?: Map<string, number>;
+    /** Misses per card so far (first showings only): a word missed again past the limit gets a «Разбор» */
+    missCounts?: Map<string, number>;
 }
 
 /** A card answered "again" comes back after this many other cards in the same session. */
@@ -53,6 +54,8 @@ interface QueueItem {
      * sends it to the long interval; a miss makes it an ordinary new word.
      */
     stage?: 'intro' | 'quiz' | 'verify' | 'aid';
+    /** «Разбор»: how many times the word has been missed (for the message) */
+    misses?: number;
 }
 
 /** The check of a new word comes after this many other cards. */
@@ -68,11 +71,11 @@ const pluralCards = (n: number) => {
 };
 
 const StudyContainer: React.FC<StudyContainerProps> = ({
-    cards, onComplete, nextLabel, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = [], onSetPaused, aidNeeded
+    cards, onComplete, nextLabel, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = [], onSetPaused, missCounts
 }) => {
     const toItem = (card: Flashcard): QueueItem => ({
         card, attempt: 0,
-        stage: showCardFirst ? undefined : isNewCard(card) ? 'intro' : aidNeeded?.has(card.id) ? 'aid' : undefined,
+        stage: showCardFirst ? undefined : isNewCard(card) ? 'intro' : undefined,
     });
     const [queue, setQueue] = useState<QueueItem[]>(() => cards.map(toItem));
     const [currentIndex, setCurrentIndex] = useState(0);
@@ -106,13 +109,18 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
     };
 
     /** «Разбор» finished or skipped: save the hook on the card, then the usual exercise for this word */
+    /** «Разбор» finished or skipped: save the hook on the card; the word's repeat later in the session shows it on the back */
     const handleAid = (aid: MemoryAid) => {
         const updated = { ...current.card, memoryAid: aid };
         onUpdateCard(updated);
         if (userId && userId !== 'offline') {
             updateFlashcardMemoryAid(updated.id, aid).then(({ error }) => { if (error) console.error('Failed to save memory aid:', error); });
         }
-        setQueue(q => q.map((item, i) => (i === currentIndex ? { ...item, card: updated, stage: undefined } : item.card.id === updated.id ? { ...item, card: { ...item.card, memoryAid: aid } } : item)));
+        const nextQueue = queue
+            .filter((_, i) => i !== currentIndex)
+            .map(item => (item.card.id === updated.id ? { ...item, card: { ...item.card, memoryAid: aid } } : item));
+        setQueue(nextQueue);
+        if (currentIndex >= nextQueue.length) finish(nextQueue);
     };
 
     /** «Не учить»: the word goes on pause and leaves this session; nothing is rated */
@@ -193,6 +201,13 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
             const again = practice ? currentCard : updatedCard;
             nextQueue = [...queue.slice(0, insertAt), { card: again, attempt: current.attempt + 1 }, ...queue.slice(insertAt)];
             setStats(s => ({ ...s, relearned: s.relearned + 1 }));
+        }
+
+        // A word that won't stick, missed once more: right now a «Разбор» (sound-alike, own sentence) instead of
+        // just one more identical repetition. Only after the attempt to recall — trying first helps memory too.
+        const misses = (missCounts?.get(currentCard.id) || 0) + 1;
+        if (rating === 'again' && current.attempt === 0 && !showCardFirst && needsMemoryAid(updatedCard, misses)) {
+            nextQueue = [...nextQueue.slice(0, currentIndex + 1), { card: updatedCard, attempt: current.attempt, stage: 'aid', misses: Math.max(misses, updatedCard.fsrs?.lapses ?? 0) }, ...nextQueue.slice(currentIndex + 1)];
         }
 
         // Queue ran out: continue with the rest of today's plan
@@ -333,7 +348,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
             </div>
             <div className="min-h-0 flex-1">
                 {current.stage === 'aid' ? (
-                    <MemoryAidView key={`aid-${current.card.id}`} card={current.card} misses={aidNeeded?.get(current.card.id) ?? 4} onDone={handleAid} />
+                    <MemoryAidView key={`aid-${current.card.id}`} card={current.card} misses={current.misses ?? 4} onDone={handleAid} />
                 ) : (
                 <FlashcardView
                     key={`${current.card.id}-${current.attempt}-${current.stage || ''}`}
