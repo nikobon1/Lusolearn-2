@@ -92,6 +92,18 @@ const partOfFrame = (given: string, pre: string, post: string): boolean => {
     return head + tail > 0 && g.length - head - tail > 0;
 };
 
+/** Letters opened by the cloze hint: 1 for short words, 2 for medium, 3 for long — never the whole word. */
+export const openLetters = (length: number): number =>
+    Math.max(0, Math.min(length <= 4 ? 1 : length <= 7 ? 2 : 3, length - 1));
+
+/** Cloze hint: the first letters of each word, the rest as gaps ("viajante" → "via _ _ _ _ _"). */
+export const clozeHint = (answer: string): string =>
+    answer.trim().split(/\s+/).map(w => {
+        const ch = [...w];
+        const open = openLetters(ch.length);
+        return ch.slice(0, open).join('') + (open ? ' ' : '') + Array(ch.length - open).fill('_').join(' ');
+    }).join('   ');
+
 export const checkAnswer = (input: string, expected: string): AnswerVerdict => {
     const given = normalize(input);
     const target = normalize(expected);
