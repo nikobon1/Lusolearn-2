@@ -24,6 +24,7 @@ import type { StartChoice } from './components/StartChooser';
 import type { StoryConfig } from './components/StoryConfigModal';
 import { GlossEntry, pickConsolidationWords, storyReadToday } from './domain/gradedStory';
 import { hardWords } from './domain/stats';
+import { cardsNeedingAid } from './domain/memoryAid';
 import { buildFlashcard } from './services/cardFactory';
 import { useFrequencyProgress } from './hooks/useFrequencyProgress';
 import { updateFlashcardTags } from './services/repositories/flashcardsRepository';
@@ -112,6 +113,8 @@ export default function App() {
     const reviewHistory = useReviewHistory(session?.user.id);
     const onlineUser = !!session?.user.id && session.user.id !== 'offline';
     /** Words forgotten more often than normal → today's new words are cut automatically */
+    // Words that won't stick: a «Разбор» before their next exercise (decided when the session starts)
+    const aidNeeded = useMemo(() => cardsNeedingAid(reviewHistory.records, cards), [reviewHistory.records, cards]);
     const pace = usePaceGuard(reviewHistory.records, !onlineUser || reviewHistory.fromServer, session?.user.id);
     const plan = useDailyPlan(studyableCards, session?.user.id, pace.reduced);
     const practiceLog = usePracticeLog(session?.user.id);
@@ -510,6 +513,7 @@ export default function App() {
                             distractorPool={cards}
                             userId={session?.user.id}
                             onSetPaused={handleSetPaused}
+                            aidNeeded={aidNeeded}
                         />
                     </Suspense>
                 </div>

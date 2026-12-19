@@ -427,6 +427,18 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                 </div>
                             )}
 
+                            {/* The learner's own hook from the «Разбор» of a hard word */}
+                            {(card.memoryAid?.scene || card.memoryAid?.sentence) && (
+                                <div className="space-y-1.5 rounded-2xl border border-violet-100 bg-violet-50 p-4 text-sm dark:border-violet-900/50 dark:bg-violet-900/20">
+                                    <p className="text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">🧠 {tr('Ваша зацепка', 'Your hook')}</p>
+                                    {card.memoryAid.scene && <p className="text-slate-700 dark:text-slate-200">{card.memoryAid.keyword && <b>≈ {card.memoryAid.keyword} · </b>}{card.memoryAid.scene}</p>}
+                                    {card.memoryAid.sentence && (
+                                        <p className="text-slate-700 dark:text-slate-200"><span className="font-serif text-base">{card.memoryAid.sentence.pt}</span>
+                                            {card.memoryAid.sentence.ru && <span className="block text-xs text-slate-500 dark:text-slate-400">{card.memoryAid.sentence.ru}</span>}</p>
+                                    )}
+                                </div>
+                            )}
+
                             {/* Definition (Portuguese) with an on-demand Russian translation */}
                             {card.definition && (
                                 <div>
