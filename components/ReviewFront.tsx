@@ -33,6 +33,8 @@ interface Props {
     isPlaying: boolean;
     /** The learner's cards — known words for recognising a synonym */
     pool?: WordMeaning[];
+    /** Shown under the exercise, in the flow (e.g. «Не учить это слово») — never on top of it */
+    footer?: React.ReactNode;
 }
 
 const CardImage: React.FC<{ card: Flashcard; compact?: boolean }> = ({ card, compact }) => {
@@ -177,7 +179,7 @@ const AnswerBox: React.FC<{
 };
 
 /** First check of a new word: which translation is right? One tap answers. */
-const ChoiceFront: React.FC<{ card: Flashcard; exercise: Extract<Exercise, { type: 'choice' }>; onReveal: (r?: AnswerResult) => void; onPlayWord: (e: React.MouseEvent) => void; isPlaying: boolean }> = ({ card, exercise, onReveal, onPlayWord, isPlaying }) => {
+const ChoiceFront: React.FC<{ card: Flashcard; exercise: Extract<Exercise, { type: 'choice' }>; onReveal: (r?: AnswerResult) => void; onPlayWord: (e: React.MouseEvent) => void; isPlaying: boolean; footer?: React.ReactNode }> = ({ card, exercise, onReveal, onPlayWord, isPlaying, footer }) => {
     const [picked, setPicked] = useState<number | null>(null);
     const pick = (i: number) => {
         if (picked !== null) return;
@@ -209,6 +211,7 @@ const ChoiceFront: React.FC<{ card: Flashcard; exercise: Extract<Exercise, { typ
                         );
                     })}
                 </div>
+                {footer}
             </div>
         </div>
     );
@@ -232,7 +235,7 @@ const ClozeHint: React.FC<{ answer: string; lemmaHint?: string; onOpen: () => vo
     );
 };
 
-const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, isPlaying, pool = [] }) => {
+const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, isPlaying, pool = [], footer }) => {
     const [clozeHinted, setClozeHinted] = useState(false);
     // Known words with translations: the learner's cards + the frequency dictionary
     const [dictionary, setDictionary] = useState<WordMeaning[]>([]);
@@ -253,6 +256,7 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
                         <p className="mb-5 text-sm text-slate-500 dark:text-slate-400">{tr('Напишите весь шаблон. Вместо «…» — любые слова, или оставьте «…».', 'Write the whole template. Put any words in place of “…”, or leave “…”.')}</p>
                     )}
                     <AnswerBox expected={card.originalTerm} onReveal={onReveal} allowVoice findSyn={findSyn} />
+                    {footer}
                 </div>
             </div>
         );
@@ -272,13 +276,14 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
                     <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">{exercise.translation}</p>
                     <ClozeHint answer={exercise.answer} lemmaHint={exercise.lemmaHint} onOpen={() => setClozeHinted(true)} />
                     <AnswerBox expected={exercise.answer} onReveal={onReveal} allowVoice usedHint={clozeHinted} />
+                    {footer}
                 </div>
             </div>
         );
     }
 
     if (exercise.type === 'choice') {
-        return <ChoiceFront card={card} exercise={exercise} onReveal={onReveal} onPlayWord={onPlayWord} isPlaying={isPlaying} />;
+        return <ChoiceFront card={card} exercise={exercise} onReveal={onReveal} onPlayWord={onPlayWord} isPlaying={isPlaying} footer={footer} />;
     }
 
     // Recognition: Portuguese word, translation hidden
@@ -299,6 +304,7 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
                     </button>
                 </div>
                 <p className="mt-6 text-xs uppercase tracking-widest text-slate-400 dark:text-slate-500">{tr('Нажмите, чтобы проверить', 'Tap to check')}</p>
+                {footer}
             </div>
         </div>
     );
