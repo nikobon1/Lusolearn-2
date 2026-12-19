@@ -322,6 +322,11 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                         isPlaying={playingTarget === 'main'}
                         onPlayWord={handleMainAudio}
                         pool={synonymPool?.map(c => ({ term: c.originalTerm, translation: c.translation }))}
+                        footer={onSkip && (
+                            <button onClick={(e) => { e.stopPropagation(); onSkip(); }} className="mx-auto mt-6 block rounded-full px-3 py-1 text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                ⏸ {tr('Не учить это слово', 'Don\'t learn this word')}
+                            </button>
+                        )}
                         onReveal={(result) => {
                             if (exercise.type !== 'recognition') {
                                 const expected = exercise.type === 'cloze' ? exercise.answer : card.originalTerm;
@@ -331,14 +336,6 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                         }}
                     />
                 )}
-                {!isFlipped && onSkip && (
-                    <div className="pointer-events-none absolute bottom-3 left-0 z-10 flex w-full justify-center">
-                        <button onClick={(e) => { e.stopPropagation(); onSkip(); }} className="pointer-events-auto rounded-full px-3 py-1 text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                                    ⏸ {tr('Не учить это слово', 'Don\'t learn this word')}
-                                </button>
-                    </div>
-                )}
-
                 {/* BACK SIDE (Details) */}
                 {isFlipped && (
                     <div className="absolute inset-0 bg-white dark:bg-slate-800 flex flex-col animate-in fade-in duration-300">
