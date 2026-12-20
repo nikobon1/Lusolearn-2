@@ -111,17 +111,21 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
     /** «Разбор» finished or skipped: save the hook on the card, then the usual exercise for this word */
     /** «Разбор» finished or skipped: save the hook on the card; the word's repeat later in the session shows it on the back */
     const handleAid = (aid: MemoryAid) => {
-        const updated = { ...current.card, memoryAid: aid };
-        onUpdateCard(updated);
-        if (userId && userId !== 'offline') {
-            updateFlashcardMemoryAid(updated.id, aid).then(({ error }) => { if (error) console.error('Failed to save memory aid:', error); });
-        }
-        const nextQueue = queue
-            .filter((_, i) => i !== currentIndex)
-            .map(item => (item.card.id === updated.id ? { ...item, card: { ...item.card, memoryAid: aid } } : item));
+        const nextQueue = withAid(queue.filter((_, i) => i !== currentIndex), current.card, aid);
         setQueue(nextQueue);
         if (currentIndex >= nextQueue.length) finish(nextQueue);
     };
+
+    /** Saves the hook on the card (app state + database) and on every copy of it in the queue */
+    const withAid = (q: QueueItem[], card: Flashcard, aid: MemoryAid): QueueItem[] => {
+        onUpdateCard({ ...card, memoryAid: aid });
+        if (userId && userId !== 'offline') {
+            updateFlashcardMemoryAid(card.id, aid).then(({ error }) => { if (error) console.error('Failed to save memory aid:', error); });
+        }
+        return q.map(item => (item.card.id === card.id ? { ...item, card: { ...item.card, memoryAid: aid } } : item));
+    };
+    /** Sound-alike made from a card's back (any word, not only hard ones) */
+    const saveAid = (aid: MemoryAid) => setQueue(withAid(queue, current.card, aid));
 
     /** «Не учить»: the word goes on pause and leaves this session; nothing is rated */
     const handleSkip = () => {
@@ -360,6 +364,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                     synonymPool={distractorPool}
                     onBack={onComplete}
                     onUpdate={onUpdateCard}
+                    onSaveAid={saveAid}
                 />
                 )}
             </div>

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 
 const FLIP_HALF_MS = 140;
-import { Flashcard, Example, Pattern } from '../types';
+import { Flashcard, Example, MemoryAid, Pattern } from '../types';
 import { VolumeIcon, BookIcon, XIcon, HomeIcon, GridIcon, LoaderIcon, MicIcon } from './Icons';
 import { playAudio, getOrGenerateAudio, preloadAudio, preloadCachedAudio, translateExplanationToRussian } from '../services/geminiService';
 import PronunciationModal from './PronunciationModal';
 import GrammarNote from './GrammarNote';
+import KeywordPicker from './KeywordPicker';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../domain/frequencyDictionary';
 import { Exercise } from '../domain/reviewExercise';
@@ -54,9 +55,12 @@ interface Props {
     synonymPool?: Flashcard[];
     onBack: () => void;
     onUpdate: (card: Flashcard) => void;
+    /** Save a sound-alike hook (or own association) on the card */
+    onSaveAid?: (aid: MemoryAid) => void;
 }
 
-const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onSkip, synonymPool, onBack, onUpdate }) => {
+const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onSkip, synonymPool, onBack, onUpdate, onSaveAid }) => {
+    const [keywordOpen, setKeywordOpen] = useState(false);
     const isIntro = exercise.type === 'intro';
     const [isFlipped, setIsFlipped] = useState(isIntro);
     const [imageFailed, setImageFailed] = useState(false);
@@ -431,16 +435,27 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                 </div>
                             )}
 
-                            {/* The learner's own hook from the «Разбор» of a hard word */}
-                            {(card.memoryAid?.scene || card.memoryAid?.sentence) && (
+                            {/* The learner's own hook: a sound-alike (any card) and/or own sentence («Разбор» of a hard word) */}
+                            {(card.memoryAid?.scene || card.memoryAid?.sentence) ? (
                                 <div className="space-y-1.5 rounded-2xl border border-violet-100 bg-violet-50 p-4 text-sm dark:border-violet-900/50 dark:bg-violet-900/20">
-                                    <p className="text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">🧠 {tr('Ваша зацепка', 'Your hook')}</p>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">🧠 {tr('Ваша зацепка', 'Your hook')}</p>
+                                        {onSaveAid && (
+                                            <button onClick={(e) => { e.stopPropagation(); setKeywordOpen(true); }} className="text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300">
+                                                {card.memoryAid?.scene ? tr('Другое созвучие', 'Another one') : tr('+ Созвучие', '+ Sound-alike')}</button>
+                                        )}
+                                    </div>
                                     {card.memoryAid.scene && <p className="text-slate-700 dark:text-slate-200">{card.memoryAid.keyword && <b>≈ {card.memoryAid.keyword} · </b>}{card.memoryAid.scene}</p>}
                                     {card.memoryAid.sentence && (
                                         <p className="text-slate-700 dark:text-slate-200"><span className="font-serif text-base">{card.memoryAid.sentence.pt}</span>
                                             {card.memoryAid.sentence.ru && <span className="block text-xs text-slate-500 dark:text-slate-400">{card.memoryAid.sentence.ru}</span>}</p>
                                     )}
                                 </div>
+                            ) : onSaveAid && (
+                                <button onClick={(e) => { e.stopPropagation(); setKeywordOpen(true); }}
+                                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-300 py-2.5 text-sm font-bold text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 dark:hover:bg-violet-900/20">
+                                    🧠 {tr('Созвучие для запоминания', 'Sound-alike to remember it')}
+                                </button>
                             )}
 
                             {/* Definition (Portuguese) with an on-demand Russian translation */}
@@ -580,6 +595,26 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                     </div>
                 )}
             </div>
+
+            {/* Sound-alike hook for this word */}
+            {keywordOpen && onSaveAid && (
+                <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/30 p-3 backdrop-blur-sm sm:items-center" onClick={(e) => { e.stopPropagation(); setKeywordOpen(false); }}>
+                    <div className="max-h-full w-full max-w-md space-y-3 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl dark:bg-slate-800" onClick={e => e.stopPropagation()}>
+                        <p className="text-[11px] font-bold uppercase tracking-widest text-violet-600 dark:text-violet-400">🧠 {tr('Созвучие', 'Sound-alike')}</p>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Похожее по звучанию слово и смешная сценка со значением. Представьте её ярко — на 5 секунд.', 'A similar-sounding word and a funny scene with the meaning. Picture it vividly for 5 seconds.')}</p>
+                        <div><p className="text-xl font-bold text-slate-800 dark:text-white">{card.originalTerm}</p><p className="text-slate-500 dark:text-slate-300">{card.translation}</p></div>
+                        <KeywordPicker term={card.originalTerm} translation={card.translation}
+                            avoid={card.memoryAid?.keyword ? [card.memoryAid.keyword] : []}
+                            keepLabel={tr('Сохранить в карточку', 'Save to the card')} skipLabel={tr('Отмена', 'Cancel')}
+                            onKeep={(hook) => {
+                                setKeywordOpen(false);
+                                if (!hook) return;
+                                const { skipped: _skipped, ...rest } = card.memoryAid || { at: 0 };
+                                onSaveAid({ ...rest, keyword: hook.keyword || undefined, scene: hook.scene, at: Date.now() });
+                            }} />
+                    </div>
+                </div>
+            )}
 
             {/* Pattern Explanation Popup */}
             {selectedPattern && (
