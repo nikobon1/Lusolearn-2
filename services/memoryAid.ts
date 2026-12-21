@@ -63,3 +63,50 @@ Sentence: "${sentence}"
         }, 0.2);
     return { ok: !!raw.ok, corrected: (raw.corrected || sentence).trim(), translation: (raw.translation || '').trim(), comment: (raw.comment || '').trim(), missingWord: !!raw.missingWord };
 };
+
+export interface ConfusionExplained { difference: string; examples: { pt: string; ru: string }[] }
+
+/** «Пара-путаница»: how two easily mixed-up words differ, with one short example for each */
+export const explainConfusion = async (termA: string, trA: string, termB: string, trB: string): Promise<ConfusionExplained> => {
+    const raw = await ask<ConfusionExplained>(`A ${AI_LANG} speaker learning EUROPEAN Portuguese keeps mixing up two words:
+A: "${termA}" (${trA})
+B: "${termB}" (${trB})
+
+- difference: ONE or TWO short sentences in ${AI_LANG} on how to tell them apart: the meaning/usage difference: when you say one and when the other. Add a memory trick ONLY if it is genuinely clear and accurate (a real related word, an obvious spelling cue); never invent etymologies or far-fetched sound associations. Mention both words in quotes. No grammar lecture.
+- examples: exactly 2 items — first a short natural European Portuguese sentence with A, then one with B (Portugal usage), each with its ${AI_LANG} translation in "ru".`,
+        {
+            type: Type.OBJECT,
+            properties: {
+                difference: { type: Type.STRING },
+                examples: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { pt: { type: Type.STRING }, ru: { type: Type.STRING } }, required: ['pt', 'ru'] } },
+            },
+            required: ['difference', 'examples'],
+        }, 0.3);
+    const difference = (raw.difference || '').trim();
+    if (!difference) throw new Error('No difference');
+    return { difference: difference.slice(0, 400), examples: (raw.examples || []).filter(e => e?.pt).slice(0, 2).map(e => ({ pt: e.pt.trim(), ru: (e.ru || '').trim() })) };
+};
+
+export interface WordFamily { words: { pt: string; ru: string }[]; cognates: { word: string; lang: string }[]; tip?: string }
+
+/** «Семья слова»: same-root European Portuguese words plus genuinely related words in English/Spanish/French */
+export const generateWordFamily = async (term: string, translation: string): Promise<WordFamily> => {
+    const raw = await ask<WordFamily>(`Help a ${AI_LANG} speaker learning EUROPEAN Portuguese remember "${term}" (${translation}) through its word family.
+
+- words: 2–4 COMMON European Portuguese words with the same root (other parts of speech or close derivatives, e.g. viajar → viagem, viajante). Do not repeat "${term}" itself. Include an article for nouns. Each with a short ${AI_LANG} translation in "ru". Only real, commonly used words.
+- cognates: 0–3 words from English, Spanish, French or ${AI_LANG} that share the SAME origin and look/sound similar enough to help (e.g. "voyage" (French)). "lang" is the language name in ${AI_LANG}. Only genuine etymological relatives, no false friends; empty if none are helpful.
+- tip: ONE short sentence in ${AI_LANG} — the root and its general meaning, or how the cognate helps remember the word. Only well-established etymology; if unsure, return an empty string.`,
+        {
+            type: Type.OBJECT,
+            properties: {
+                words: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { pt: { type: Type.STRING }, ru: { type: Type.STRING } }, required: ['pt', 'ru'] } },
+                cognates: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { word: { type: Type.STRING }, lang: { type: Type.STRING } }, required: ['word', 'lang'] } },
+                tip: { type: Type.STRING },
+            },
+            required: ['words', 'cognates', 'tip'],
+        }, 0.3);
+    const words = (raw.words || []).filter(w => w?.pt?.trim()).slice(0, 4).map(w => ({ pt: w.pt.trim(), ru: (w.ru || '').trim() }));
+    const cognates = (raw.cognates || []).filter(c => c?.word?.trim()).slice(0, 3).map(c => ({ word: c.word.trim(), lang: (c.lang || '').trim() }));
+    if (!words.length && !cognates.length) throw new Error('No family');
+    return { words, cognates, tip: (raw.tip || '').trim() || undefined };
+};

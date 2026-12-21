@@ -49,19 +49,18 @@ const TenseTableView: React.FC<{ verb: string; tense: Tense; highlight?: string 
     );
 };
 
-/**
- * Tenses for a quick drill: the present until it's solid, then also the tenses already practised.
- */
-const quickTenses = (stats: DrillStats): Tense[] => {
-    const practised = new Set<Tense>();
-    let presentRight = 0;
-    for (const [key, s] of Object.entries(stats)) {
-        const tense = key.split('|')[1] as Tense;
-        practised.add(tense);
-        if (tense === 'presente') presentRight += s.right;
-    }
-    if (presentRight < 40) return ['presente'];
-    return TENSES.filter(t => practised.has(t) || t === 'perfeito');
+/** Tenses the learner chose to practise — also used by the quick drill of the daily route. Default: the present only. */
+const TENSES_KEY = 'luso_conj_tenses';
+const readTenses = (): Tense[] => {
+    try {
+        const saved = JSON.parse(localStorage.getItem(TENSES_KEY) || '[]');
+        const valid = TENSES.filter(t => Array.isArray(saved) && saved.includes(t));
+        if (valid.length) return valid;
+    } catch { /* storage unavailable */ }
+    return ['presente'];
+};
+const writeTenses = (tenses: Iterable<Tense>) => {
+    try { localStorage.setItem(TENSES_KEY, JSON.stringify([...tenses])); } catch { /* storage unavailable */ }
 };
 
 const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQuickDone }) => {
@@ -72,7 +71,7 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
     const [tab, setTab] = useState<'theory' | 'practice'>(() => Object.keys(practice.stats('conjugation')).length > 0 || quickStart ? 'practice' : 'theory');
     const [theoryOpen, setTheoryOpen] = useState<TheoryTopic['id'] | null>(null);
     const [source, setSource] = useState<VerbSource>(10);
-    const [tenses, setTenses] = useState<Set<Tense>>(new Set(['presente']));
+    const [tenses, setTenses] = useState<Set<Tense>>(() => new Set(readTenses()));
     const [count, setCount] = useState(10);
     const [preparing, setPreparing] = useState(false);
 
@@ -111,8 +110,9 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
     const selectedVerbs = source === 'mine' ? myVerbs : dictVerbs.slice(0, source);
 
     const toggleTense = (t: Tense) => setTenses(prev => {
-        const next = new Set(prev);
+        const next = new Set<Tense>(prev);
         if (next.has(t) && next.size > 1) next.delete(t); else next.add(t);
+        writeTenses(next);
         return next;
     });
 
@@ -196,7 +196,7 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
         if (!quickStart || quickStarted.current || !dictionary) return;
         quickStarted.current = true;
         const verbs = myVerbs.length >= 3 ? myVerbs.slice(0, 30) : dictVerbs.slice(0, 25);
-        const quick = quickTenses(readStats());
+        const quick = readTenses();
         setTenses(new Set(quick));
         start(undefined, { tenses: quick, verbs, count: quickStart.count });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -256,7 +256,7 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
                                 </button>
                             ))}
                         </div>
-                        <p className="text-xs text-slate-400">{tr('Для начала — только Presente. Добавляйте прошедшее, когда настоящее станет лёгким.', 'Start with Presente only. Add past tenses once the present feels easy.')}</p>
+                        <p className="text-xs text-slate-400">{tr('Для начала — только Presente. Добавляйте прошедшее, когда настоящее станет лёгким. Выбранные времена будут и в ежедневной тренировке.', 'Start with Presente only. Add past tenses once the present feels easy. The chosen tenses are also used in the daily drill.')}</p>
                     </section>
 
                     <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
@@ -337,6 +337,8 @@ const ConjugationTrainer: React.FC<Props> = ({ cards, practice, quickStart, onQu
                     <div className="mb-4 flex flex-wrap items-center gap-2">
                         <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">{label.pt} · {label.ru}</span>
                         {current.retry && <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-600 dark:bg-rose-900/30 dark:text-rose-300">{tr('ещё раз', 'once more')}</span>}
+                        <button onClick={() => { setTab('practice'); setPhase('setup'); }} className="ml-auto text-xs font-semibold text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300">
+                            ⚙ {tr('Выбрать время', 'Choose tenses')}</button>
                     </div>
                     <p className="mb-5 text-slate-500 dark:text-slate-400">
                         <span className="font-serif text-2xl font-bold text-slate-800 dark:text-white">{current.verb.infinitive}</span> — {current.verb.translation}

@@ -9,10 +9,12 @@ import GrammarNote from './GrammarNote';
 import KeywordPicker from './KeywordPicker';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../domain/frequencyDictionary';
-import { Exercise } from '../domain/reviewExercise';
+import { Exercise, stripArticle } from '../domain/reviewExercise';
 import { completeConjugation, Tense } from '../domain/conjugation';
 import ReviewFront, { AnswerResult } from './ReviewFront';
 import { describeAiError } from '../services/client';
+import { findConfusedCard } from '../domain/confusion';
+import { explainConfusion, generateWordFamily } from '../services/memoryAid';
 
 import { lang, tr } from '../lib/i18n';
 const DEFINITION_CACHE_KEY = lang === 'en' ? 'luso_definition_en' : 'luso_definition_ru';
@@ -61,6 +63,8 @@ interface Props {
 
 const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onSkip, synonymPool, onBack, onUpdate, onSaveAid }) => {
     const [keywordOpen, setKeywordOpen] = useState(false);
+    const [aidLoading, setAidLoading] = useState<'confusion' | 'family' | null>(null);
+    const [aidError, setAidError] = useState<string | null>(null);
     const isIntro = exercise.type === 'intro';
     const [isFlipped, setIsFlipped] = useState(isIntro);
     const [imageFailed, setImageFailed] = useState(false);
@@ -91,6 +95,26 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
             : `transform ${FLIP_HALF_MS + 30}ms cubic-bezier(0.1, 0.5, 0.45, 1)`,
     };
     const [answerResult, setAnswerResult] = useState<AnswerResult | null>(null);
+    // «Пара-путаница»: the wrong answer is another word from the learner's cards
+    const confusedWith = useMemo(() => findConfusedCard(answerResult, exercise, card, synonymPool), [answerResult, exercise, card, synonymPool]);
+    const knownTerms = useMemo(() => new Set((synonymPool || []).map(c => stripArticle(c.originalTerm.toLowerCase().trim()))), [synonymPool]);
+    const saveAidPart = (part: Partial<MemoryAid>) => {
+        if (!onSaveAid) return;
+        const { skipped: _skipped, ...rest } = card.memoryAid || { at: 0 };
+        onSaveAid({ ...rest, ...part, at: Date.now() });
+    };
+    const loadConfusion = async (other: Flashcard) => {
+        setAidLoading('confusion'); setAidError(null);
+        try {
+            const r = await explainConfusion(card.originalTerm, card.translation, other.originalTerm, other.translation);
+            saveAidPart({ confusion: { term: other.originalTerm, translation: other.translation, ...r } });
+        } catch (e) { setAidError(describeAiError(e)); } finally { setAidLoading(null); }
+    };
+    const loadFamily = async () => {
+        setAidLoading('family'); setAidError(null);
+        try { saveAidPart({ family: await generateWordFamily(card.originalTerm, card.translation) }); }
+        catch (e) { setAidError(describeAiError(e)); } finally { setAidLoading(null); }
+    };
     // Track which audio source is currently active: 'main' | 'example' | null
     const [playingTarget, setPlayingTarget] = useState<'main' | 'example' | null>(null);
     const [selectedPattern, setSelectedPattern] = useState<Pattern | null>(null);
@@ -152,7 +176,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
     useEffect(() => {
         setIsFlipped(exercise.type === 'intro');
         setImageFailed(false);
-        setAnswerResult(null);
+        setAnswerResult(null); setAidError(null);
         setSelectedPattern(null);
         setSelectedPatternExplanation('');
         setPlaybackSpeed(1.0);
@@ -436,13 +460,28 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                             )}
 
                             {/* The learner's own hook: a sound-alike (any card) and/or own sentence («Разбор» of a hard word) */}
-                            {(card.memoryAid?.scene || card.memoryAid?.sentence) ? (
-                                <div className="space-y-1.5 rounded-2xl border border-violet-100 bg-violet-50 p-4 text-sm dark:border-violet-900/50 dark:bg-violet-900/20">
+                            {/* «Пара-путаница»: the answer was another word from the learner's cards */}
+                            {confusedWith && card.memoryAid?.confusion?.term !== confusedWith.originalTerm && (
+                                <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm dark:border-amber-800/60 dark:bg-amber-900/20">
+                                    <p className="text-amber-900 dark:text-amber-100">↔ {tr('Похоже, вы спутали с', 'Looks like you mixed it up with')} <b>«{confusedWith.originalTerm}»</b> — {confusedWith.translation}</p>
+                                    {onSaveAid && (
+                                        <button onClick={(e) => { e.stopPropagation(); loadConfusion(confusedWith); }} disabled={aidLoading === 'confusion'}
+                                            className="flex items-center gap-2 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-60">
+                                            {aidLoading === 'confusion' && <LoaderIcon className="h-3.5 w-3.5 animate-spin" />}
+                                            {tr('Объяснить разницу', 'Explain the difference')}
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* The learner's own hooks: sound-alike, own sentence («Разбор»), confused pair, word family */}
+                            {(card.memoryAid?.scene || card.memoryAid?.sentence || card.memoryAid?.confusion || card.memoryAid?.family) && (
+                                <div className="space-y-2.5 rounded-2xl border border-violet-100 bg-violet-50 p-4 text-sm dark:border-violet-900/50 dark:bg-violet-900/20">
                                     <div className="flex items-center justify-between gap-2">
                                         <p className="text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">🧠 {tr('Ваша зацепка', 'Your hook')}</p>
-                                        {onSaveAid && (
+                                        {onSaveAid && card.memoryAid?.scene && (
                                             <button onClick={(e) => { e.stopPropagation(); setKeywordOpen(true); }} className="text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300">
-                                                {card.memoryAid?.scene ? tr('Другое созвучие', 'Another one') : tr('+ Созвучие', '+ Sound-alike')}</button>
+                                                {tr('Другое созвучие', 'Another one')}</button>
                                         )}
                                     </div>
                                     {card.memoryAid.scene && <p className="text-slate-700 dark:text-slate-200">{card.memoryAid.keyword && <b>≈ {card.memoryAid.keyword} · </b>}{card.memoryAid.scene}</p>}
@@ -450,13 +489,51 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                         <p className="text-slate-700 dark:text-slate-200"><span className="font-serif text-base">{card.memoryAid.sentence.pt}</span>
                                             {card.memoryAid.sentence.ru && <span className="block text-xs text-slate-500 dark:text-slate-400">{card.memoryAid.sentence.ru}</span>}</p>
                                     )}
+                                    {card.memoryAid.confusion && (
+                                        <div className={`space-y-1 ${card.memoryAid.scene || card.memoryAid.sentence ? 'border-t border-violet-100 pt-2 dark:border-violet-900/50' : ''}`}>
+                                            <p className="font-semibold text-slate-800 dark:text-slate-100">↔ {tr('Не путать с', 'Don\'t mix up with')} «{card.memoryAid.confusion.term}» — {card.memoryAid.confusion.translation}</p>
+                                            <p className="text-slate-700 dark:text-slate-200">{card.memoryAid.confusion.difference}</p>
+                                            {card.memoryAid.confusion.examples.map((ex, i) => (
+                                                <p key={i} className="text-slate-700 dark:text-slate-200"><span className="font-serif">{ex.pt}</span>
+                                                    {ex.ru && <span className="block text-xs text-slate-500 dark:text-slate-400">{ex.ru}</span>}</p>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {card.memoryAid.family && (
+                                        <div className={`space-y-1 ${card.memoryAid.scene || card.memoryAid.sentence || card.memoryAid.confusion ? 'border-t border-violet-100 pt-2 dark:border-violet-900/50' : ''}`}>
+                                            <p className="font-semibold text-slate-800 dark:text-slate-100">🌳 {tr('Семья слова', 'Word family')}</p>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {card.memoryAid.family.words.map((w, i) => (
+                                                    <span key={i} className="rounded-lg bg-white px-2 py-1 text-xs text-slate-700 shadow-sm dark:bg-slate-700 dark:text-slate-200">
+                                                        <b>{w.pt}</b> — {w.ru}{knownTerms.has(stripArticle(w.pt.toLowerCase().trim())) && <span className="ml-1 text-emerald-600" title={tr('Уже в ваших карточках', 'Already in your cards')}>✓</span>}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                            {card.memoryAid.family.cognates.length > 0 && (
+                                                <p className="text-xs text-slate-600 dark:text-slate-300">{tr('Родственные:', 'Related:')} {card.memoryAid.family.cognates.map(c => `${c.word} (${c.lang})`).join(', ')}</p>
+                                            )}
+                                            {card.memoryAid.family.tip && <p className="text-xs text-slate-500 dark:text-slate-400">{card.memoryAid.family.tip}</p>}
+                                        </div>
+                                    )}
                                 </div>
-                            ) : onSaveAid && (
-                                <button onClick={(e) => { e.stopPropagation(); setKeywordOpen(true); }}
-                                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-300 py-2.5 text-sm font-bold text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 dark:hover:bg-violet-900/20">
-                                    🧠 {tr('Созвучие для запоминания', 'Sound-alike to remember it')}
-                                </button>
                             )}
+                            {onSaveAid && (!card.memoryAid?.scene || !card.memoryAid?.family) && (
+                                <div className="grid grid-cols-2 gap-2">
+                                    {!card.memoryAid?.scene && (
+                                        <button onClick={(e) => { e.stopPropagation(); setKeywordOpen(true); }}
+                                            className={`${card.memoryAid?.family ? 'col-span-2' : ''} flex items-center justify-center gap-1.5 rounded-2xl border border-dashed border-violet-300 py-2.5 text-sm font-bold text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 dark:hover:bg-violet-900/20`}>
+                                            🧠 {tr('Созвучие', 'Sound-alike')}
+                                        </button>
+                                    )}
+                                    {!card.memoryAid?.family && (
+                                        <button onClick={(e) => { e.stopPropagation(); loadFamily(); }} disabled={aidLoading === 'family'}
+                                            className={`${card.memoryAid?.scene ? 'col-span-2' : ''} flex items-center justify-center gap-1.5 rounded-2xl border border-dashed border-emerald-300 py-2.5 text-sm font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-900/20`}>
+                                            {aidLoading === 'family' ? <LoaderIcon className="h-4 w-4 animate-spin" /> : '🌳'} {tr('Семья слова', 'Word family')}
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                            {aidError && <p className="text-xs text-rose-600 dark:text-rose-400">{aidError}</p>}
 
                             {/* Definition (Portuguese) with an on-demand Russian translation */}
                             {card.definition && (
