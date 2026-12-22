@@ -36,3 +36,9 @@ python3 scripts/frequency/build.py /tmp/pt_50k.txt --gaps 300
 по ним удобно дополнять `lemmas/`.
 
 Сейчас: ~1650 лемм, покрывают ~86% всех слов корпуса.
+
+## Приблизительный ранг (wordformRanks.txt)
+
+Для слов вне курированного словаря карточка показывает «≈ #N». Источник — тот же список
+OpenSubtitles (pt_50k.txt, CC BY-SA 4.0): `python3 scripts/frequency/build_wordforms.py path/to/pt_50k.txt`
+→ `data/wordformRanks.txt`. Ранг словоформы делится на 1.7 (калибровка по словарю), см. `domain/approxRank.ts`.
