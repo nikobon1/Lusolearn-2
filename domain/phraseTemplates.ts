@@ -296,39 +296,81 @@ export interface PhraseDrillItem {
     key: string; // templateId|index
     template: PhraseTemplate;
     example: PhraseFiller;
+    /** First meeting: the sentence is shown, not asked (the check follows a few cards later) */
+    intro?: boolean;
 }
 
 export type PhraseStats = Record<string, { right: number; wrong: number }>;
 
-/** Weighted pick: weak sentences more often, unseen before well-known; no template twice in a row. */
+const FILLER_STOP = new Set(['o', 'a', 'os', 'as', 'um', 'uma', 'uns', 'umas', 'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas',
+    'para', 'pra', 'por', 'com', 'sem', 'e', 'ou', 'que', 'se', 'me', 'te', 'lhe', 'ao', 'à', 'aos', 'às', 'num', 'numa', 'muito', 'mais', 'é',
+    'dois', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez']);
+
+/** Content words of the slot filler ("uma mesa para dois" → mesa, dois) */
+export const fillerWords = (filler: string | null): string[] =>
+    (filler || '').toLowerCase().replace(/[.,!?¿¡;:"«»()…]/g, ' ').split(/\s+/).filter(w => w && !FILLER_STOP.has(w) && !/^\d+$/.test(w));
+
+/** Every content word of the filler is among the learner's words (keys without article; plural -s tolerated) */
+export const fillerKnown = (filler: string | null, known: Set<string>): boolean =>
+    fillerWords(filler).every(w => known.has(w) || (w.endsWith('s') && known.has(w.slice(0, -1))) || (w.endsWith('es') && known.has(w.slice(0, -2))));
+
+/** At most this many first meetings per drill: the rest of the drill is phrases already met */
+export const MAX_NEW_PHRASES = 3;
+
+/**
+ * Weighted pick: weak sentences more often; no template twice in a row.
+ * Sentences whose slot word the learner knows come first. A sentence never seen — with an unknown word,
+ * or from a template never practised — becomes a first meeting (intro); at most MAX_NEW_PHRASES of them.
+ */
 export const buildPhraseDrill = (
     situations: Situation[],
     count: number,
     stats: PhraseStats,
     random: () => number = Math.random,
     templates: PhraseTemplate[] = TEMPLATES,
+    known?: Set<string>,
 ): PhraseDrillItem[] => {
+    const practisedTemplates = new Set(Object.keys(stats).map(k => k.split('|')[0]));
     const pool = templates
         .filter(t => situations.includes(t.situation))
         // Only sentences built on the template: one that doesn't fit the frame would ask for a different phrase
         .flatMap(t => t.examples.map((example, i) => ({ example, i })).filter(({ example }) => !emptySlot(t.pt, example.pt) && (t.pt.split('…').length !== 2 || slotFiller(t.pt, example.pt))).map(({ example, i }) => {
             const key = `${t.id}|${i}`;
-            const s = stats[key] || { right: 0, wrong: 0 };
-            return { item: { key, template: t, example }, weight: (1 + 3 * s.wrong) / (1 + 0.8 * s.right) };
+            const s = stats[key];
+            const wordKnown = !known || fillerKnown(slotFiller(t.pt, example.pt), known);
+            const intro = !!known && !s && (!wordKnown || !practisedTemplates.has(t.id));
+            const r = s || { right: 0, wrong: 0 };
+            const weight = (1 + 3 * r.wrong) / (1 + 0.8 * r.right) * (known && !wordKnown ? 0.25 : 1);
+            return { item: { key, template: t, example, ...(intro ? { intro: true } : {}) }, weight };
         }));
     const picked: PhraseDrillItem[] = [];
+    let newCount = 0;
     while (picked.length < count && pool.length > 0) {
         const last = picked[picked.length - 1];
-        const candidates = pool.filter(p => !last || p.item.template.id !== last.template.id);
-        const list = candidates.length ? candidates : pool;
+        const allowed = pool.filter(p => !p.item.intro || newCount < MAX_NEW_PHRASES);
+        if (!allowed.length) break;
+        const candidates = allowed.filter(p => !last || p.item.template.id !== last.template.id);
+        const list = candidates.length ? candidates : allowed;
         const total = list.reduce((sum, p) => sum + p.weight, 0);
         let r = random() * total;
         let chosen = list[list.length - 1];
         for (const c of list) { r -= c.weight; if (r <= 0) { chosen = c; break; } }
         picked.push(chosen.item);
+        if (chosen.item.intro) newCount++;
         pool.splice(pool.indexOf(chosen), 1);
     }
     return picked;
+};
+
+/** Drill order: each first meeting is shown, and its check comes `gap` cards later (or at the end). */
+export const withIntros = (items: PhraseDrillItem[], gap = 2): PhraseDrillItem[] => {
+    const out = [...items];
+    for (let i = out.length - 1; i >= 0; i--) {
+        if (!out[i].intro) continue;
+        const { intro: _intro, ...check } = out[i];
+        out.splice(Math.min(i + 1 + gap, out.length), 0, check);
+    }
+    return out;
 };
 
 /**
