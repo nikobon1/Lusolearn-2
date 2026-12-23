@@ -9,6 +9,7 @@ import GrammarNote from './GrammarNote';
 import KeywordPicker from './KeywordPicker';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../domain/frequencyDictionary';
+import { ApproxRank, approxRank, loadWordforms } from '../domain/approxRank';
 import { Exercise, stripArticle } from '../domain/reviewExercise';
 import { completeConjugation, Tense } from '../domain/conjugation';
 import ReviewFront, { AnswerResult } from './ReviewFront';
@@ -158,6 +159,15 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
     const [pronunciationTarget, setPronunciationTarget] = useState<'word' | 'sentence'>('word');
     const ranks = useFrequencyRanks();
     const frequencyRank = ranks?.get(normalizeTerm(card.originalTerm)) ?? null;
+    // Outside the curated dictionary: an approximate rank from the word-form list
+    const [approx, setApprox] = useState<ApproxRank>(null);
+    useEffect(() => {
+        setApprox(null);
+        if (!ranks || frequencyRank !== null) return;
+        let alive = true;
+        loadWordforms().then(forms => { if (alive) setApprox(approxRank(card.originalTerm, forms)); }).catch(() => {});
+        return () => { alive = false; };
+    }, [ranks, frequencyRank, card.originalTerm]);
 
 
     // Preload audio on mount - AGGRESSIVE PRELOADING
@@ -383,6 +393,16 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                             title={tr(`${frequencyRank}-е по частоте слово португальского языка`, `No. ${frequencyRank} most frequent word in Portuguese`)}
                                         >
                                             #{frequencyRank}
+                                        </span>
+                                    )}
+                                    {frequencyRank === null && approx && (
+                                        <span
+                                            className="ml-2 inline-block rounded-md border border-dashed border-slate-300 px-1.5 py-0.5 align-middle font-mono text-[11px] font-semibold text-slate-400 dark:border-slate-600 dark:text-slate-400"
+                                            title={'rank' in approx
+                                                ? tr(`Примерно ${approx.rank}-е по частоте слово (оценка по субтитрам; в основном словаре его нет)`, `Roughly the No. ${approx.rank} most frequent word (estimated from subtitles; not in the main dictionary)`)
+                                                : tr('Редкое слово: нет среди 50 000 самых частых форм', 'Rare word: not among the 50,000 most frequent forms')}
+                                        >
+                                            {'rank' in approx ? `≈ #${approx.rank.toLocaleString('ru-RU')}` : tr('редкое', 'rare')}
                                         </span>
                                     )}
                                 </h2>
