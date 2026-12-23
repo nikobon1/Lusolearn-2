@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Difficulty, Flashcard } from '../types';
 import {
-    PhraseDrillItem, PhraseStats, PhraseTemplate, PhraseVerdict as Verdict, SITUATIONS, Situation, SituationInfo, TEMPLATES, buildPhraseDrill, checkSentenceDetailed, phraseHint, templatesBySituation,
+    PhraseDrillItem, PhraseStats, PhraseTemplate, PhraseVerdict as Verdict, SITUATIONS, Situation, SituationInfo, TEMPLATES, buildPhraseDrill, checkSentenceDetailed, fillerKnown, phraseHint, slotFiller, templatesBySituation, withIntros,
 } from '../domain/phraseTemplates';
 import { loadAudio, playAudio } from '../services/geminiService';
-import { generatePhraseTemplates } from '../services/phrases';
+import { SlotWord, explainSlotWords, generatePhraseTemplates } from '../services/phrases';
+import { buildFlashcard } from '../services/cardFactory';
+import { normalizeTerm } from '../shared/wordKeys';
 import { describeAiError } from '../services/client';
 import { notifyError, notifySuccess } from '../lib/notifications';
 import { CheckCircleIcon, LoaderIcon, MicIcon, PlusIcon, SparklesIcon, VolumeIcon, XIcon } from './Icons';
@@ -118,6 +120,42 @@ const TemplateCard: React.FC<{ t: PhraseTemplate; inCards: boolean; open: boolea
     );
 };
 
+/** The new word(s) in place of «…», each with «+ В карточки» unless it's already among the learner's words */
+const SlotWords: React.FC<{ example: { pt: string; ru: string }; filler: string; known: Set<string>; onAdd: (w: SlotWord) => Promise<void> }> = ({ example, filler, known, onAdd }) => {
+    const [words, setWords] = useState<SlotWord[] | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [busy, setBusy] = useState<string | null>(null);
+    const [added, setAdded] = useState<Set<string>>(new Set());
+    useEffect(() => {
+        let alive = true;
+        setWords(null); setFailed(false);
+        explainSlotWords(example.pt, example.ru, filler).then(w => { if (alive) setWords(w); }).catch(() => { if (alive) setFailed(true); });
+        return () => { alive = false; };
+    }, [example.pt, example.ru, filler]);
+    if (failed || (words && words.length === 0)) return null;
+    return (
+        <div className="space-y-1.5 rounded-xl border border-sky-100 bg-sky-50 px-3 py-2 dark:border-sky-900/50 dark:bg-sky-900/20">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">{tr('Слово в этой фразе', 'Word in this phrase')}</p>
+            {!words ? <LoaderIcon className="h-4 w-4 animate-spin text-sky-600" /> : words.map(w => {
+                const has = known.has(normalizeTerm(w.term)) || added.has(w.term);
+                return (
+                    <div key={w.term} className="flex items-center justify-between gap-2">
+                        <span className="text-slate-700 dark:text-slate-200"><b className="font-serif text-base">{w.term}</b> — {w.translation}</span>
+                        {has ? <span className="flex-shrink-0 text-xs font-bold text-emerald-600 dark:text-emerald-400">✓ {tr('в карточках', 'in cards')}</span> : (
+                            <button disabled={!!busy} onClick={async () => {
+                                setBusy(w.term);
+                                try { await onAdd(w); setAdded(prev => new Set(prev).add(w.term)); } finally { setBusy(null); }
+                            }} className="flex flex-shrink-0 items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-60">
+                                {busy === w.term ? <LoaderIcon className="h-3.5 w-3.5 animate-spin" /> : <PlusIcon className="h-3.5 w-3.5" />} {tr('В карточки', 'To cards')}
+                            </button>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
+    );
+};
+
 const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFolder, practice, quickStart, onQuickDone, level }) => {
     const custom = useCustomPhrases(userId);
     const allTemplates = useMemo(() => [...TEMPLATES, ...custom.templates], [custom.templates]);
@@ -146,6 +184,21 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
     const checkedAt = useRef(0);
 
     const cardTerms = useMemo(() => new Set(cards.map(c => c.originalTerm.trim())), [cards]);
+    // The learner's words (no article): sentences whose slot word is known come first, the rest get a first meeting
+    const knownKeys = useMemo(() => new Set(cards.map(c => normalizeTerm(c.originalTerm))), [cards]);
+
+    /** «+ В карточки» for a word met in a phrase: a regular word card with this sentence as an example */
+    const addSlotWord = async (w: SlotWord, example: { pt: string; ru: string }) => {
+        try {
+            const folderId = await ensureFolder(tr('Слова из фраз', 'Words from phrases'));
+            const card = await buildFlashcard(w.term, w.translation, { folderIds: [folderId], tags: [tr('из фраз', 'from phrases')], allowFallback: true, extraExample: { level: 'A1', sentence: example.pt, translation: example.ru } });
+            await onCardsCreated([card]);
+            notifySuccess(tr(`«${w.term}» добавлено в карточки`, `“${w.term}” added to cards`));
+        } catch (error) {
+            notifyError(describeAiError(error, tr('Не удалось добавить слово в карточки.', 'Couldn\'t add the word to cards.')));
+            throw error;
+        }
+    };
     const visible = allTemplates.filter(t => situations.has(t.situation));
     const toAdd = visible.filter(t => !cardTerms.has(t.pt));
 
@@ -189,7 +242,7 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
     const readStats = (): PhraseStats => practice.stats('phrase');
 
     const start = (items?: PhraseDrillItem[], only?: { situations: Situation[]; count: number }) => {
-        setQueue(items ?? buildPhraseDrill(only?.situations ?? [...situations], only?.count ?? count, readStats(), Math.random, allTemplates));
+        setQueue(items ?? withIntros(buildPhraseDrill(only?.situations ?? [...situations], only?.count ?? count, readStats(), Math.random, allTemplates, knownKeys)));
         setIndex(0);
         setResults([]);
         setValue('');
@@ -378,6 +431,26 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                         <span className="text-xs font-bold text-slate-400">{index}/{queue.length}</span>
                     </div>
 
+                    {current.intro ? (
+                    <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                        <p className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">✨ {tr('Новая фраза', 'New phrase')}</p>
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <p className="flex-1 font-serif text-2xl font-bold text-slate-800 dark:text-white">{current.example.pt}</p>
+                                <SayButton text={current.example.pt} />
+                            </div>
+                            <p className="text-lg text-slate-500 dark:text-slate-400">{current.example.ru}</p>
+                        </div>
+                        <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-slate-700/40 dark:text-slate-300">
+                            {tr('Шаблон:', 'Template:')} <span className="font-serif font-bold text-slate-800 dark:text-white">{t.pt}</span> — {t.ru}</p>
+                        {slotFiller(t.pt, current.example.pt) && !fillerKnown(slotFiller(t.pt, current.example.pt), knownKeys) && (
+                            <SlotWords example={current.example} filler={slotFiller(t.pt, current.example.pt)!} known={knownKeys} onAdd={w => addSlotWord(w, current.example)} />
+                        )}
+                        <p className="text-sm text-amber-800 dark:text-amber-300">💡 {t.note}</p>
+                        <p className="text-center text-sm text-slate-500 dark:text-slate-400">{tr('Послушайте и запомните — через пару карточек спросим.', 'Listen and remember — we\'ll ask in a couple of cards.')}</p>
+                        <button onClick={next} autoFocus className="w-full rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700">{tr('Запомнил →', 'Got it →')}</button>
+                    </div>
+                    ) : (
                     <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
                         <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
                             {tr('Скажите по-португальски', 'Say it in Portuguese')} {current.retry && <span className="ml-1 text-rose-500">{tr('· ещё раз', '· once more')}</span>}
@@ -421,6 +494,9 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                                     </div>
                                     {checked.given && checked.verdict !== 'correct' && <p className="text-sm text-slate-500">{tr('ваш ответ:', 'your answer:')} {checked.given}</p>}
                                 </div>
+                                {checked.verdict !== 'correct' && slotFiller(t.pt, current.example.pt) && !fillerKnown(slotFiller(t.pt, current.example.pt), knownKeys) && (
+                                    <SlotWords example={current.example} filler={slotFiller(t.pt, current.example.pt)!} known={knownKeys} onAdd={w => addSlotWord(w, current.example)} />
+                                )}
                                 <p className="text-sm text-amber-800 dark:text-amber-300">💡 {t.note}</p>
                                 {checked.verdict === 'wrong' && checked.given && (
                                     <button onClick={acceptMine} className="w-full rounded-2xl border border-slate-200 py-2 text-sm font-bold text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-700">{tr('Мой вариант тоже правильный', 'My answer is also correct')}</button>
@@ -431,6 +507,7 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                             </div>
                         )}
                     </div>
+                    )}
                 </div>
             </div>
         );

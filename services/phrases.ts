@@ -81,3 +81,35 @@ Also return:
     if (templates.length === 0) throw new Error('No usable templates');
     return { label: (raw.label || opts.situation).trim().slice(0, 40), emoji: (raw.emoji || '💬').trim().slice(0, 4), templates };
 };
+
+export interface SlotWord { term: string; translation: string }
+
+const SLOT_CACHE = 'luso_slot_words';
+const readSlotCache = (): Record<string, SlotWord[]> => { try { return JSON.parse(localStorage.getItem(SLOT_CACHE) || '{}'); } catch { return {}; } };
+
+/**
+ * The new word(s) of a phrase's slot as dictionary entries: "Estou com tosse." / "tosse" → [{ term: "a tosse", translation: "кашель" }].
+ * Cached on this device.
+ */
+export const explainSlotWords = async (examplePt: string, exampleRu: string, filler: string): Promise<SlotWord[]> => {
+    const key = `${lang}|${filler.toLowerCase()}`;
+    const cached = readSlotCache()[key];
+    if (cached) return cached;
+    const response = await callWithRetry(() => generateContent({
+        model: MODELS.text,
+        contents: { parts: [{ text: `A ${AI_LANG} speaker learning EUROPEAN Portuguese meets the phrase "${examplePt}" (${exampleRu}).
+The part "${filler}" fills a template slot. List the 1–2 CONTENT words of "${filler}" a learner has to know (skip articles, prepositions, numbers and very basic words like "um", "para", "com").
+For each: "term" — its dictionary form in European Portuguese (infinitive for verbs; singular with the definite article for nouns, e.g. "a tosse"; masculine singular for adjectives), and "translation" — a short ${AI_LANG} translation matching this phrase.` }] },
+        config: {
+            responseMimeType: 'application/json',
+            responseSchema: { type: Type.OBJECT, properties: { words: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { term: { type: Type.STRING }, translation: { type: Type.STRING } }, required: ['term', 'translation'] } } }, required: ['words'] },
+            temperature: 0.2,
+            ...thinkingFor(MODELS.text),
+        },
+    }));
+    if (!response.text) throw new Error('Empty answer');
+    const words = ((JSON.parse(response.text).words || []) as SlotWord[])
+        .filter(w => w?.term?.trim() && w?.translation?.trim()).slice(0, 2).map(w => ({ term: w.term.trim(), translation: w.translation.trim() }));
+    try { localStorage.setItem(SLOT_CACHE, JSON.stringify({ ...readSlotCache(), [key]: words })); } catch { /* storage full */ }
+    return words;
+};
