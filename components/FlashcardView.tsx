@@ -402,7 +402,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                                 ? tr(`Примерно ${approx.rank}-е по частоте слово (оценка по субтитрам; в основном словаре его нет)`, `Roughly the No. ${approx.rank} most frequent word (estimated from subtitles; not in the main dictionary)`)
                                                 : tr('Редкое слово: нет среди 50 000 самых частых форм', 'Rare word: not among the 50,000 most frequent forms')}
                                         >
-                                            {'rank' in approx ? `≈ #${approx.rank.toLocaleString('ru-RU')}` : tr('редкое', 'rare')}
+                                            {'rank' in approx ? `≈ #${approx.rank}` : tr('редкое', 'rare')}
                                         </span>
                                     )}
                                 </h2>
