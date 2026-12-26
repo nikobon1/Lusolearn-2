@@ -750,6 +750,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                         <div><p className="text-xl font-bold text-slate-800 dark:text-white">{card.originalTerm}</p><p className="text-slate-500 dark:text-slate-300">{card.translation}</p></div>
                         <KeywordPicker term={card.originalTerm} translation={card.translation}
                             avoid={card.memoryAid?.keyword ? [card.memoryAid.keyword] : []}
+                            current={card.memoryAid?.scene ? { keyword: card.memoryAid.keyword || '', scene: card.memoryAid.scene } : undefined}
                             keepLabel={tr('Сохранить в карточку', 'Save to the card')} skipLabel={tr('Отмена', 'Cancel')}
                             onKeep={(hook) => {
                                 setKeywordOpen(false);
