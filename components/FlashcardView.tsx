@@ -15,7 +15,7 @@ import { completeConjugation, Tense } from '../domain/conjugation';
 import ReviewFront, { AnswerResult } from './ReviewFront';
 import { describeAiError } from '../services/client';
 import { findConfusedCard } from '../domain/confusion';
-import { explainConfusion, generateWordFamily } from '../services/memoryAid';
+import { TranslationCheck, checkTranslation, explainConfusion, generateWordFamily } from '../services/memoryAid';
 
 import { lang, tr } from '../lib/i18n';
 const DEFINITION_CACHE_KEY = lang === 'en' ? 'luso_definition_en' : 'luso_definition_ru';
@@ -66,6 +66,19 @@ interface Props {
 
 const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onSkip, synonymPool, onBack, onUpdate, onSaveAid, onSaveTranslation }) => {
     const [editingTr, setEditingTr] = useState<string | null>(null);
+    const [trCheck, setTrCheck] = useState<{ loading?: boolean; result?: TranslationCheck } | null>(null);
+    const closeTr = () => { setEditingTr(null); setTrCheck(null); };
+    const saveTr = (v: string) => { if (v !== card.translation) onSaveTranslation?.(v); closeTr(); };
+    /** Own translation: checked by AI first; a clearly wrong one gets a warning, the learner decides */
+    const submitTr = async () => {
+        const v = (editingTr || '').trim();
+        if (!v || v === card.translation) { closeTr(); return; }
+        setTrCheck({ loading: true });
+        try {
+            const result = await checkTranslation(card.originalTerm, card.translation, v);
+            if (result.fits) saveTr(v); else setTrCheck({ result });
+        } catch { saveTr(v); } // AI unavailable — the learner's word stands
+    };
     const [keywordOpen, setKeywordOpen] = useState(false);
     const [aidLoading, setAidLoading] = useState<'confusion' | 'family' | null>(null);
     const [aidError, setAidError] = useState<string | null>(null);
@@ -189,7 +202,7 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
     useEffect(() => {
         setIsFlipped(exercise.type === 'intro');
         setImageFailed(false);
-        setAnswerResult(null); setAidError(null); setEditingTr(null);
+        setAnswerResult(null); setAidError(null); setEditingTr(null); setTrCheck(null);
         setSelectedPattern(null);
         setSelectedPatternExplanation('');
         setPlaybackSpeed(1.0);
@@ -410,12 +423,25 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                     )}
                                 </h2>
                                 {editingTr !== null ? (
-                                    <form className="mt-1 flex flex-wrap items-center gap-1.5" onClick={e => e.stopPropagation()}
-                                        onSubmit={e => { e.preventDefault(); const v = editingTr.trim(); if (v && v !== card.translation) onSaveTranslation?.(v); setEditingTr(null); }}>
-                                        <input autoFocus value={editingTr} onChange={e => setEditingTr(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setEditingTr(null); }}
+                                    <form className="mt-1 flex flex-wrap items-center gap-1.5" onClick={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); submitTr(); }}>
+                                        <input autoFocus value={editingTr} onChange={e => { setEditingTr(e.target.value); if (trCheck?.result) setTrCheck(null); }} onKeyDown={e => { if (e.key === 'Escape') closeTr(); }}
                                             className="w-full basis-full rounded-lg border-2 border-indigo-300 bg-white px-2 py-1 text-base text-slate-800 outline-none focus:border-indigo-500 dark:border-indigo-700 dark:bg-slate-700 dark:text-white" />
-                                        <button type="submit" disabled={!editingTr.trim()} className="rounded-lg bg-indigo-600 px-2.5 py-1 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-40">{tr('Сохранить', 'Save')}</button>
-                                        <button type="button" onClick={() => setEditingTr(null)} className="rounded-lg px-2 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">{tr('Отмена', 'Cancel')}</button>
+                                        {trCheck?.result ? (
+                                            <div className="w-full basis-full space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-sm dark:border-amber-800 dark:bg-amber-900/20">
+                                                <p className="text-amber-900 dark:text-amber-100">⚠️ {tr('Похоже, перевод не подходит.', 'This translation doesn\'t seem to fit.')} {trCheck.result.comment}</p>
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {trCheck.result.suggestion && trCheck.result.suggestion !== card.translation && (
+                                                        <button type="button" onClick={() => saveTr(trCheck.result!.suggestion)} className="rounded-lg bg-indigo-600 px-2.5 py-1 font-bold text-white hover:bg-indigo-700">{tr('Взять', 'Use')} «{trCheck.result.suggestion}»</button>
+                                                    )}
+                                                    <button type="button" onClick={() => saveTr((editingTr || '').trim())} className="rounded-lg border border-slate-300 px-2.5 py-1 font-semibold text-slate-600 hover:bg-white dark:border-slate-600 dark:text-slate-300">{tr('Сохранить мой всё равно', 'Save mine anyway')}</button>
+                                                    <button type="button" onClick={closeTr} className="rounded-lg px-2 py-1 font-semibold text-slate-500 hover:bg-white dark:hover:bg-slate-700">{tr('Отмена', 'Cancel')}</button>
+                                                </div>
+                                            </div>
+                                        ) : (<>
+                                            <button type="submit" disabled={!(editingTr || '').trim() || trCheck?.loading} className="flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-40">
+                                                {trCheck?.loading && <LoaderIcon className="h-3.5 w-3.5 animate-spin" />}{trCheck?.loading ? tr('Проверяю…', 'Checking…') : tr('Сохранить', 'Save')}</button>
+                                            <button type="button" onClick={closeTr} className="rounded-lg px-2 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">{tr('Отмена', 'Cancel')}</button>
+                                        </>)}
                                     </form>
                                 ) : (
                                     <p className="text-slate-500 dark:text-slate-400 text-lg">{card.translation}
@@ -424,6 +450,10 @@ const FlashcardView: React.FC<Props> = ({ card, exercise, onResult, onIntro, onS
                                                 className="ml-1.5 rounded-md px-1 align-middle text-sm text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-700 dark:hover:text-indigo-300">✏️</button>
                                         )}
                                     </p>
+                                )}
+                                {editingTr === null && onSaveTranslation && card.memoryAid?.originalTranslation && card.memoryAid.originalTranslation !== card.translation && (
+                                    <button onClick={(e) => { e.stopPropagation(); onSaveTranslation(card.memoryAid!.originalTranslation!); }}
+                                        className="text-xs font-semibold text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300">↩ {tr('вернуть исходный:', 'restore the original:')} «{card.memoryAid.originalTranslation}»</button>
                                 )}
                             </div>
                             <div className="flex gap-2 items-center">

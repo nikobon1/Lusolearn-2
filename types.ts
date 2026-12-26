@@ -77,6 +77,8 @@ export interface MemoryAid {
   skipped?: boolean;
   /** «Пара-путаница»: the word it gets mixed up with, and how they differ */
   confusion?: { term: string; translation: string; difference: string; examples: { pt: string; ru: string }[] };
+  /** The card's translation before the learner corrected it (to bring it back) */
+  originalTranslation?: string;
   /** «Семья слова»: same-root words and related words in other languages */
   family?: { words: { pt: string; ru: string }[]; cognates: { word: string; lang: string }[]; tip?: string };
   at: number;

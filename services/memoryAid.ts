@@ -110,3 +110,19 @@ export const generateWordFamily = async (term: string, translation: string): Pro
     if (!words.length && !cognates.length) throw new Error('No family');
     return { words, cognates, tip: (raw.tip || '').trim() || undefined };
 };
+
+export interface TranslationCheck { fits: boolean; suggestion: string; comment: string }
+
+/** The learner's own translation of a card: does it fit the Portuguese word/phrase? */
+export const checkTranslation = async (term: string, current: string, proposed: string): Promise<TranslationCheck> => {
+    const raw = await ask<TranslationCheck>(`A ${AI_LANG} speaker learning EUROPEAN Portuguese wants to change the translation of a flashcard.
+Portuguese: "${term}"
+Current translation: "${current}"
+New translation: "${proposed}"
+
+- fits: true if the new translation is a correct ${AI_LANG} rendering of "${term}" in at least one common meaning (synonyms, a narrower or broader but correct wording, extra clarifications in brackets and small typos all count as fitting). false only if it is clearly wrong: another meaning, another word, nonsense.
+- suggestion: if not fitting, a short correct ${AI_LANG} translation (may be the current one if it is right); otherwise empty.
+- comment: if not fitting, ONE short sentence in ${AI_LANG} on what "${term}" means; otherwise empty.`,
+        { type: Type.OBJECT, properties: { fits: { type: Type.BOOLEAN }, suggestion: { type: Type.STRING }, comment: { type: Type.STRING } }, required: ['fits', 'suggestion', 'comment'] }, 0.1);
+    return { fits: !!raw.fits, suggestion: (raw.suggestion || '').trim(), comment: (raw.comment || '').trim() };
+};
