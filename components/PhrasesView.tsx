@@ -7,6 +7,7 @@ import { loadAudio, playAudio } from '../services/geminiService';
 import { SlotWord, explainSlotWords, generatePhraseTemplates } from '../services/phrases';
 import { buildFlashcard } from '../services/cardFactory';
 import { normalizeTerm } from '../shared/wordKeys';
+import { templateScene } from '../shared/imageStyle';
 import { describeAiError } from '../services/client';
 import { notifyError, notifySuccess } from '../lib/notifications';
 import { CheckCircleIcon, LoaderIcon, MicIcon, PlusIcon, SparklesIcon, VolumeIcon, XIcon } from './Icons';
@@ -223,6 +224,8 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                 translation: t.ru,
                 definition: t.note,
                 examples: t.examples.map(ex => ({ level: 'A1' as const, sentence: ex.pt, translation: ex.ru })),
+                // The picture is drawn in the background when the card first comes up in study
+                imagePrompt: templateScene({ originalTerm: t.pt, translation: t.ru, examples: t.examples.map(ex => ({ sentence: ex.pt, translation: ex.ru })) }),
                 difficulty: Difficulty.New,
                 interval: 0,
                 easeFactor: 2.5,

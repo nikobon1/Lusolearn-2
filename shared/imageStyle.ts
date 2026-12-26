@@ -15,6 +15,18 @@ export const buildImagePrompt = (scene: string) => `${STYLE} Scene: ${scene.trim
 export const defaultScene = (word: string, translation: string) =>
     `${translation} (what the Portuguese word ${word} means), shown as one simple everyday object or action`;
 
+/** A phrase-template card («Posso …?») has no single object to draw: picture its first example as a situation. */
+export const templateScene = (card: { originalTerm: string; translation: string; examples?: { sentence: string; translation?: string }[] }) => {
+    const ex = card.examples?.find(e => e.sentence);
+    return ex
+        ? `an everyday situation where someone says "${ex.sentence}" (${ex.translation || card.translation}): the people and objects of that moment`
+        : `an everyday situation for the phrase "${card.originalTerm}" (${card.translation}): the people and objects of that moment`;
+};
+
+/** Phrase-template cards: added from «Фразы» with the «шаблон» tag, or a term with a «…» slot */
+export const isTemplateCard = (card: { originalTerm: string; tags?: string[] }) =>
+    !!card.tags?.includes('шаблон') || card.originalTerm.includes('…');
+
 /** Pictures made in the current style are stored under this folder of the global-images bucket. */
 export const STYLE_FOLDER = `${IMAGE_STYLE_ID}/`;
 export const isCurrentStyle = (url?: string) => !!url && url.includes(`/global-images/${STYLE_FOLDER}`);

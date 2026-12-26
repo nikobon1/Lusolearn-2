@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Flashcard } from '../types';
 import { TrophyIcon, HomeIcon, CheckCircleIcon } from './Icons';
 import FlashcardView from './FlashcardView';
 import MemoryAidView from './MemoryAidView';
 import { MemoryAid } from '../types';
 import { needsMemoryAid } from '../domain/memoryAid';
+import { regenerateMissingImages } from '../services/images';
+import { isTemplateCard, templateScene } from '../shared/imageStyle';
 import { updateFlashcardMemoryAid, updateFlashcardSrs, updateFlashcardTranslation } from '../services/repositories/flashcardsRepository';
 import { CefrLevel, Exercise, buildChoice, chooseExercise } from '../domain/reviewExercise';
 import { ReviewOutcome, ReviewRating, getReviewOutcome } from '../domain/srs';
@@ -126,6 +128,27 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
     };
     /** Sound-alike made from a card's back (any word, not only hard ones) */
     const saveAid = (aid: MemoryAid) => setQueue(withAid(queue, current.card, aid));
+
+    // Phrase-template cards were added without a picture: draw one in the background (a few cards ahead)
+    const queueRef = useRef(queue);
+    queueRef.current = queue;
+    const imageTried = useRef(new Set<string>());
+    useEffect(() => {
+        const ahead = queue.slice(currentIndex, currentIndex + 4).map(q => q.card)
+            .filter((c, i, arr) => arr.findIndex(x => x.id === c.id) === i && isTemplateCard(c) && !c.imageUrl && !imageTried.current.has(c.id));
+        if (!ahead.length) return;
+        ahead.forEach(c => imageTried.current.add(c.id));
+        regenerateMissingImages(
+            ahead.map(c => ({ ...c, imagePrompt: c.imagePrompt || templateScene(c) })),
+            () => {},
+            (cardId, imageUrl) => {
+                const card = queueRef.current.find(q => q.card.id === cardId)?.card;
+                if (card) onUpdateCard({ ...card, imageUrl });
+                setQueue(q => q.map(item => (item.card.id === cardId ? { ...item, card: { ...item.card, imageUrl } } : item)));
+            },
+        ).catch(error => console.warn('Template pictures failed:', error));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [queue, currentIndex]);
 
     /** «✏️ Исправить перевод» on the card's back; the first translation is kept to bring it back */
     const saveTranslation = (translation: string) => {
