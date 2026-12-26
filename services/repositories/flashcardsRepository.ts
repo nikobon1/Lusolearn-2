@@ -81,6 +81,14 @@ export const updateFlashcardTags = async (cardId: string, tags: string[]) => {
         .eq('id', cardId);
 };
 
+/** The learner corrected the card's translation */
+export const updateFlashcardTranslation = async (cardId: string, translation: string) => {
+    return supabase
+        .from('flashcards')
+        .update({ translation })
+        .eq('id', cardId);
+};
+
 export const updateFlashcardExamples = async (cardId: string, examples: Flashcard['examples']) => {
     return supabase
         .from('flashcards')

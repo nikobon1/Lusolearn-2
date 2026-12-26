@@ -21,6 +21,7 @@ export const isHardCard = (card: Flashcard, misses: number): boolean =>
 export const needsMemoryAid = (card: Flashcard, misses: number, now = Date.now()): boolean => {
     if (!isHardCard(card, misses)) return false;
     const aid = card.memoryAid;
-    if (!aid) return true;
-    return !!aid.skipped && now - aid.at > SKIP_PAUSE_DAYS * DAY;
+    if (!aid || aid.scene || aid.sentence) return !aid;
+    if (!aid.skipped) return true; // only other additions (pair, family, own translation) — «Разбор» not done yet
+    return now - aid.at > SKIP_PAUSE_DAYS * DAY;
 };

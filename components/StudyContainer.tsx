@@ -5,7 +5,7 @@ import FlashcardView from './FlashcardView';
 import MemoryAidView from './MemoryAidView';
 import { MemoryAid } from '../types';
 import { needsMemoryAid } from '../domain/memoryAid';
-import { updateFlashcardMemoryAid, updateFlashcardSrs } from '../services/repositories/flashcardsRepository';
+import { updateFlashcardMemoryAid, updateFlashcardSrs, updateFlashcardTranslation } from '../services/repositories/flashcardsRepository';
 import { CefrLevel, Exercise, buildChoice, chooseExercise } from '../domain/reviewExercise';
 import { ReviewOutcome, ReviewRating, getReviewOutcome } from '../domain/srs';
 import { PORTION_SIZE, isNewCard, uniqueByTerm } from '../domain/dailyPlan';
@@ -126,6 +126,21 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
     };
     /** Sound-alike made from a card's back (any word, not only hard ones) */
     const saveAid = (aid: MemoryAid) => setQueue(withAid(queue, current.card, aid));
+
+    /** «✏️ Исправить перевод» on the card's back; the first translation is kept to bring it back */
+    const saveTranslation = (translation: string) => {
+        const card = current.card;
+        const original = card.memoryAid?.originalTranslation ?? card.translation;
+        const { originalTranslation: _o, ...restAid } = card.memoryAid || { at: Date.now() };
+        const aid: MemoryAid = translation === original ? restAid : { ...restAid, originalTranslation: original };
+        const updated = { ...card, translation, memoryAid: aid };
+        onUpdateCard(updated);
+        if (userId && userId !== 'offline') {
+            updateFlashcardTranslation(card.id, translation).then(({ error }) => { if (error) console.error('Failed to save translation:', error); });
+            updateFlashcardMemoryAid(card.id, aid).then(({ error }) => { if (error) console.error('Failed to save memory aid:', error); });
+        }
+        setQueue(queue.map(item => (item.card.id === card.id ? { ...item, card: { ...item.card, translation, memoryAid: aid } } : item)));
+    };
 
     /** «Не учить»: the word goes on pause and leaves this session; nothing is rated */
     const handleSkip = () => {
@@ -365,6 +380,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                     onBack={onComplete}
                     onUpdate={onUpdateCard}
                     onSaveAid={saveAid}
+                    onSaveTranslation={saveTranslation}
                 />
                 )}
             </div>
