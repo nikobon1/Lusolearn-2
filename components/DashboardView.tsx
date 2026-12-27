@@ -8,6 +8,7 @@ import type { PaceState, ReviewRecord } from '../domain/stats';
 import type { PracticeEntry } from '../domain/practiceLog';
 import { useFrequencyProgress } from '../hooks/useFrequencyProgress';
 import { PlanSettings, PlanSummary, sortNewCards } from '../domain/dailyPlan';
+import { HARD_AFTER, missCounts } from '../domain/memoryAid';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../shared/wordKeys';
 import { Session } from '@supabase/supabase-js';
@@ -93,7 +94,7 @@ const DashboardView: React.FC<DashboardProps> = ({
     const [showNewFolderInput, setShowNewFolderInput] = useState(false);
     const [newFolderName, setNewFolderName] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
-    const [statusFilter, setStatusFilter] = useState<'all' | 'recent' | 'due' | 'new' | 'learned'>('all');
+    const [statusFilter, setStatusFilter] = useState<'all' | 'recent' | 'due' | 'new' | 'learned' | 'hard'>('all');
     const [openModeInfo, setOpenModeInfo] = useState<string | null>(null);
     const frequencyProgress = useFrequencyProgress(session?.user.id);
     // Greeting follows the time of day (re-checked every minute while the app is open)
@@ -105,7 +106,7 @@ const DashboardView: React.FC<DashboardProps> = ({
     const name = session && session.user.email !== 'offline@demo.com'
         ? firstName(session.user.user_metadata?.full_name || session.user.user_metadata?.name)
         : '';
-    type CardSort = 'newest' | 'oldest' | 'alpha' | 'due' | 'frequency';
+    type CardSort = 'newest' | 'oldest' | 'alpha' | 'due' | 'frequency' | 'forgotten';
     const [cardSortMode, setCardSortMode] = useState<CardSort>(() => {
         try { return (localStorage.getItem('luso_words_sort') as CardSort) || 'newest'; } catch { return 'newest'; }
     });
@@ -161,8 +162,13 @@ const DashboardView: React.FC<DashboardProps> = ({
         return filtered;
     }, [cards, folders, activeFolderId, searchQuery]);
 
+    // How many times each word was forgotten: «Не вспомнил» on first showing, or FSRS lapses — whichever is more
+    const misses = useMemo(() => missCounts(reviewRecords), [reviewRecords]);
+    const forgotOf = (card: Flashcard) => Math.max(misses.get(card.id) || 0, card.fsrs?.lapses ?? 0);
+
     const filteredCards = useMemo(() => {
         let filtered = scopedCards;
+        if (statusFilter === 'hard') filtered = filtered.filter(card => forgotOf(card) >= HARD_AFTER);
         if (statusFilter === 'recent') {
             filtered = filtered.filter(isRecent);
         } else if (statusFilter === 'due') {
@@ -185,6 +191,8 @@ const DashboardView: React.FC<DashboardProps> = ({
             sorted.sort((a, b) => a.originalTerm.localeCompare(b.originalTerm, 'pt'));
         } else if (cardSortMode === 'due') {
             sorted.sort((a, b) => a.nextReviewDate - b.nextReviewDate);
+        } else if (cardSortMode === 'forgotten') {
+            sorted.sort((a, b) => (forgotOf(b) - forgotOf(a)) || (a.nextReviewDate - b.nextReviewDate));
         } else if (cardSortMode === 'frequency') {
             sorted.sort((a, b) => (rankOf(a) - rankOf(b)) || (b.createdAt - a.createdAt));
         } else {
@@ -192,7 +200,7 @@ const DashboardView: React.FC<DashboardProps> = ({
         }
 
         return sorted;
-    }, [scopedCards, statusFilter, cardSortMode, isShuffled, shuffleSeed, ranks]);
+    }, [scopedCards, statusFilter, cardSortMode, isShuffled, shuffleSeed, ranks, misses]);
 
     useEffect(() => {
         setVisibleCount(Number.MAX_SAFE_INTEGER);
@@ -211,6 +219,7 @@ const DashboardView: React.FC<DashboardProps> = ({
     const dueReviewCount = scopedCards.filter(c => !isPaused(c) && c.interval > 0 && c.nextReviewDate <= Date.now()).length;
     const newCardsCount = scopedCards.filter(c => c.interval === 0).length;
     const recentCount = scopedCards.filter(isRecent).length;
+    const hardCount = scopedCards.filter(c => forgotOf(c) >= HARD_AFTER).length;
     const learnedCardsCount = scopedCards.filter(c => c.interval > 0).length;
     const visibleCards = filteredCards.slice(0, visibleCount);
     const hasMoreCards = visibleCount < filteredCards.length;
@@ -528,6 +537,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                                         <option value="alpha">{tr('По алфавиту', 'Alphabetical')}</option>
                                         <option value="due">{tr('По дате повтора', 'By review date')}</option>
                                         <option value="frequency">{tr('По частоте (самые нужные)', 'By frequency (most useful)')}</option>
+                                        <option value="forgotten">{tr('Чаще всего забываю', 'Most often forgotten')}</option>
                                     </select>
                                 </div>
 
@@ -537,6 +547,7 @@ const DashboardView: React.FC<DashboardProps> = ({
                                     <button onClick={() => setStatusFilter('due')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'due' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>{tr('К повторению (', 'Due (')}{dueReviewCount})</button>
                                     <button onClick={() => setStatusFilter('new')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'new' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>{tr('Новые (', 'New (')}{newCardsCount})</button>
                                     <button onClick={() => setStatusFilter('learned')} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'learned' ? 'bg-emerald-600 text-white' : 'border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>{tr('Выученные (', 'Learned (')}{learnedCardsCount})</button>
+                                    <button onClick={() => setStatusFilter('hard')} title={tr(`Слова, которые вы забыли ${HARD_AFTER} и больше раз`, `Words you forgot ${HARD_AFTER} or more times`)} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${statusFilter === 'hard' ? 'bg-rose-600 text-white' : 'border border-rose-200 dark:border-rose-900 bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-300 hover:border-rose-300'}`}>🧠 {tr('Трудные (', 'Hard (')}{hardCount})</button>
                                 </div>
 
                                 <div className="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
@@ -562,6 +573,9 @@ const DashboardView: React.FC<DashboardProps> = ({
                                                 {cardSortMode === 'frequency' && (rankOf(card) < Infinity
                                                     ? <span title={tr('Место в частотном словаре', 'Rank in the frequency list')} className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${rankOf(card) <= 500 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>№{rankOf(card)}</span>
                                                     : <span title={tr('Нет в топ-1650 частотных слов', 'Not in the top 1650 words')} className="text-[9px] px-1.5 py-0.5 rounded bg-slate-50 text-slate-400 dark:bg-slate-700/50">{tr('редкое', 'rare')}</span>)}
+                                                {(cardSortMode === 'forgotten' || statusFilter === 'hard') && forgotOf(card) > 0 && (
+                                                    <span title={tr('Сколько раз забыто', 'Times forgotten')} className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${forgotOf(card) >= HARD_AFTER ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>✗{forgotOf(card)}</span>
+                                                )}
                                                 <span className={`text-[9px] px-1.5 py-0.5 rounded border ${card.interval > 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>{card.interval > 0 ? tr(`${card.interval}д`, `${card.interval}d`) : 'New'}</span>
                                             </div>
                                         </div>
