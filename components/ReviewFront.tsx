@@ -229,7 +229,7 @@ const ClozeHint: React.FC<{ answer: string; lemmaHint?: string; onOpen: () => vo
     }
     return (
         <p className="mb-6 rounded-xl bg-amber-50 px-3 py-1.5 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-            {tr('Подсказка:', 'Hint:')} <span className="font-mono text-base font-bold tracking-wide">{clozeHint(answer)}</span>
+            {tr('Подсказка:', 'Hint:')} <span className="whitespace-pre-wrap font-mono text-base font-bold tracking-wide">{clozeHint(answer)}</span>
             {lemmaHint ? <> · {tr('форма от', 'a form of')} <span className="font-semibold">{lemmaHint}</span></> : null}
         </p>
     );
@@ -251,11 +251,12 @@ const ReviewFront: React.FC<Props> = ({ card, exercise, onReveal, onPlayWord, is
                 <CardImage card={card} compact />
                 <div className="flex flex-1 flex-col items-center justify-start overflow-y-auto p-6 text-center [@media(max-height:620px)]:pt-16 md:justify-center">
                     <ExerciseLabel>{tr('Как это по-португальски?', 'How do you say it in Portuguese?')}</ExerciseLabel>
-                    <h2 className={`${card.originalTerm.includes('…') ? 'mb-2' : 'mb-6'} text-3xl font-bold text-slate-800 dark:text-white`}>{card.translation}</h2>
+                    <h2 className={`${card.originalTerm.includes('…') ? 'mb-2' : 'mb-4'} text-3xl font-bold text-slate-800 dark:text-white`}>{card.translation}</h2>
                     {card.originalTerm.includes('…') && (
-                        <p className="mb-5 text-sm text-slate-500 dark:text-slate-400">{tr('Напишите весь шаблон. Вместо «…» — любые слова, или оставьте «…».', 'Write the whole template. Put any words in place of “…”, or leave “…”.')}</p>
+                        <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">{tr('Напишите весь шаблон. Вместо «…» — любые слова, или оставьте «…».', 'Write the whole template. Put any words in place of “…”, or leave “…”.')}</p>
                     )}
-                    <AnswerBox expected={card.originalTerm} onReveal={onReveal} allowVoice findSyn={findSyn} />
+                    <ClozeHint answer={card.originalTerm} onOpen={() => setClozeHinted(true)} />
+                    <AnswerBox expected={card.originalTerm} onReveal={onReveal} allowVoice findSyn={findSyn} usedHint={clozeHinted} />
                     {footer}
                 </div>
             </div>
