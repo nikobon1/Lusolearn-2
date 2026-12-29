@@ -96,12 +96,16 @@ const partOfFrame = (given: string, pre: string, post: string): boolean => {
 export const openLetters = (length: number): number =>
     Math.max(0, Math.min(length <= 4 ? 1 : length <= 7 ? 2 : 3, length - 1));
 
-/** Cloze hint: the first letters of each word, the rest as gaps ("viajante" → "via _ _ _ _ _"). */
+/** Cloze hint: the first letters of each word, the rest as gaps ("viajante" → "via _ _ _ _ _").
+ *  Punctuation and a template's «…» stay visible ("Ainda não sei …" → "Ai _ _ _ _   n _ _   s _ _   …"). */
 export const clozeHint = (answer: string): string =>
-    answer.trim().split(/\s+/).map(w => {
-        const ch = [...w];
+    answer.trim().split(/\s+/).map(token => {
+        const m = token.match(/^([^\p{L}]*)(.*?)([^\p{L}]*)$/u);
+        const [, lead, core, trail] = m || ['', '', token, ''];
+        if (!core) return token;
+        const ch = [...core];
         const open = openLetters(ch.length);
-        return ch.slice(0, open).join('') + (open ? ' ' : '') + Array(ch.length - open).fill('_').join(' ');
+        return lead + ch.slice(0, open).join('') + (open ? ' ' : '') + Array(ch.length - open).fill('_').join(' ') + trail;
     }).join('   ');
 
 export const checkAnswer = (input: string, expected: string): AnswerVerdict => {
