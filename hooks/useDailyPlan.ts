@@ -256,5 +256,5 @@ export const useDailyPlan = (cards: Flashcard[], userId?: string, reduceNew = fa
         [cards, effective]
     );
 
-    return { summary, settings: state.settings, setSettings, recordReview, getQueue, getExtraQueue, refresh: syncFromServer, todayNewIds: state.newIds };
+    return { summary, settings: state.settings, setSettings, recordReview, getQueue, getExtraQueue, refresh: syncFromServer, todayNewIds: state.newIds, ranks };
 };
