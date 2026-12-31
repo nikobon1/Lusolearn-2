@@ -14,9 +14,9 @@ interface Props {
     onDone: (aid: MemoryAid) => void;
 }
 
-const Step: React.FC<{ n: number; title: string; children: React.ReactNode }> = ({ n, title, children }) => (
+const Step: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
     <div className="space-y-3">
-        <p className="text-[11px] font-bold uppercase tracking-widest text-violet-600 dark:text-violet-400">{tr(`Шаг ${n} из 2`, `Step ${n} of 2`)} · {title}</p>
+        <p className="text-[11px] font-bold uppercase tracking-widest text-violet-600 dark:text-violet-400">{title}</p>
         {children}
     </div>
 );
@@ -27,8 +27,8 @@ const SkipLink: React.FC<{ onClick: () => void; label?: string }> = ({ onClick, 
 
 /**
  * «Разбор» of a word that won't stick: instead of one more identical repetition —
- * 1) a sound-alike keyword with a vivid scene, 2) the learner's own sentence, corrected.
- * Every step can be skipped.
+ * a sound-alike keyword with a vivid scene; only if the learner skips it — their own sentence, corrected.
+ * Both can be skipped.
  */
 const MemoryAidView: React.FC<Props> = ({ card, misses, onDone }) => {
     const [step, setStep] = useState<1 | 2>(1);
@@ -41,7 +41,12 @@ const MemoryAidView: React.FC<Props> = ({ card, misses, onDone }) => {
 
     const term = card.originalTerm;
 
-    const keepHook = (h: KeywordHook | null) => { setKept(h); setStep(2); };
+    // An accepted sound-alike is enough: the workshop ends there. Skipped — offer the own sentence instead
+    const keepHook = (h: KeywordHook | null) => {
+        if (h) return onDone({ ...(h.keyword ? { keyword: h.keyword } : {}), scene: h.scene, at: Date.now() });
+        setKept(null);
+        setStep(2);
+    };
 
     const runCheck = async () => {
         if (!sentence.trim() || checking) return;
@@ -87,14 +92,14 @@ const MemoryAidView: React.FC<Props> = ({ card, misses, onDone }) => {
                 </div>
 
                 {step === 1 && (
-                    <Step n={1} title={tr('Созвучие', 'Sound-alike')}>
+                    <Step title={tr('Созвучие', 'Sound-alike')}>
                         <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Похожее по звучанию русское слово и смешная сценка, где оно встречается со значением. Представьте её ярко — на 5 секунд.', 'A similar-sounding word and a funny scene where it meets the meaning. Picture it vividly for 5 seconds.')}</p>
                         <KeywordPicker term={term} translation={card.translation} onKeep={keepHook} />
                     </Step>
                 )}
 
                 {step === 2 && (
-                    <Step n={2} title={tr('Своя фраза', 'Your own sentence')}>
+                    <Step title={tr('Или своя фраза', 'Or your own sentence')}>
                         {kept && (
                             <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-800 dark:bg-violet-900/20 dark:text-violet-200">
                                 {kept.keyword && <b>≈ {kept.keyword} · </b>}{kept.scene}</p>
