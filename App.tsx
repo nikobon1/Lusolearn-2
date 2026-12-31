@@ -25,6 +25,7 @@ import type { StoryConfig } from './components/StoryConfigModal';
 import { GlossEntry, pickConsolidationWords, storyReadToday } from './domain/gradedStory';
 import { hardWords } from './domain/stats';
 import { missCounts as countMisses } from './domain/memoryAid';
+import { buildSmartQueue } from './domain/smartReview';
 import { buildFlashcard } from './services/cardFactory';
 import { useFrequencyProgress } from './hooks/useFrequencyProgress';
 import { updateFlashcardTags } from './services/repositories/flashcardsRepository';
@@ -196,7 +197,11 @@ export default function App() {
     // Focused session (a chosen set, e.g. words of one video lesson): it doesn't continue into today's plan
     const [focusedSession, setFocusedSession] = useState(false);
 
-    const openStudy = (queue: Flashcard[], practice = false, focused = false) => {
+    // «Умное повторение» of a word list: ids of the list, so the next portion is picked from it too
+    const [smartScope, setSmartScope] = useState<Set<string> | null>(null);
+
+    const openStudy = (queue: Flashcard[], practice = false, focused = false, smart: Set<string> | null = null) => {
+        setSmartScope(smart);
         setPracticeMode(practice);
         setFocusedSession(focused);
         setSingleCardView(false);
@@ -359,6 +364,21 @@ export default function App() {
     // Folder for cards created from the frequency dictionary (created on first use)
     const ensureFrequencyFolder = () => ensureFolder(FREQUENCY_FOLDER_NAME);
 
+    const smartQueue = (scope: Set<string>, exclude?: Set<string>) =>
+        buildSmartQueue(studyableCards.filter(c => scope.has(c.id)), {
+            misses: missCounts, ranks: plan.ranks, newOrder: plan.settings.newOrder, newLimit: plan.summary.newLeft, exclude,
+        });
+
+    const handleSmartReview = (list: Flashcard[]) => {
+        const scope = new Set(list.map(c => c.id));
+        const queue = smartQueue(scope);
+        if (queue.length === 0) {
+            notifyInfo(tr('Сейчас всё в этом списке помнится прочно — повторять рано. Загляните позже.', 'Everything in this list is solid right now — too early to review. Come back later.'));
+            return;
+        }
+        openStudy(queue, false, true, scope);
+    };
+
     const handleStudyCards = (toStudy: Flashcard[]) => {
         toStudy = activeCards(toStudy);
         if (toStudy.length === 0) return;
@@ -490,6 +510,7 @@ export default function App() {
                     onShowCards={(title, list) => setListModalConfig({ title, filter: 'learned', cardIds: list.map(c => c.id) })}
                     onPracticeCards={(list) => { if (list.length) openStudy(list, true); }}
                     onStudyCards={handleStudyCards}
+                    onSmartReview={handleSmartReview}
                     studySeconds={studySeconds}
                 />
             )}
@@ -506,7 +527,8 @@ export default function App() {
                             onProgress={recordReviewProgress}
                             onReviewed={(event) => { plan.recordReview(event); reviewHistory.add(event); }}
                             getMoreCards={focusedSession ? undefined : plan.getQueue}
-                            getExtraCards={focusedSession ? undefined : plan.getExtraQueue}
+                            getExtraCards={smartScope ? (exclude) => smartQueue(smartScope, exclude) : focusedSession ? undefined : plan.getExtraQueue}
+                            extraLabel={smartScope ? tr('Ещё порция умного повторения', 'Another smart review batch') : undefined}
                             level={plan.settings.level}
                             practice={practiceMode}
                             showCardFirst={singleCardView}

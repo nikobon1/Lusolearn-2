@@ -9,6 +9,8 @@ import type { PracticeEntry } from '../domain/practiceLog';
 import { useFrequencyProgress } from '../hooks/useFrequencyProgress';
 import { PlanSettings, PlanSummary, sortNewCards } from '../domain/dailyPlan';
 import { HARD_AFTER, missCounts } from '../domain/memoryAid';
+import { buildSmartQueue } from '../domain/smartReview';
+import { isDue, isNewCard } from '../domain/dailyPlan';
 import { useFrequencyRanks } from '../hooks/useFrequencyRanks';
 import { normalizeTerm } from '../shared/wordKeys';
 import { Session } from '@supabase/supabase-js';
@@ -64,6 +66,8 @@ interface DashboardProps {
     onPracticeCards: (cards: Flashcard[]) => void;
     /** Real study (intro → quiz → schedule) of a chosen set */
     onStudyCards: (cards: Flashcard[]) => void;
+    /** «Умное повторение» of the shown list: the app picks what to review */
+    onSmartReview?: (cards: Flashcard[]) => void;
     studySeconds: Record<string, number>;
     theme: 'light' | 'dark';
     toggleTheme: () => void;
@@ -83,7 +87,7 @@ type StudyModeId = 'practice' | 'conjugation' | 'phrases' | 'dialogue' | 'story'
 const DashboardView: React.FC<DashboardProps> = ({
     session, user, cards, setCards, folders, setFolders,
     setView, onStartStudy, onShowStudyConfig, onOpenList, onStudySingleCard,
-    planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartFlow, onStartChoice, reviewRecords, totalAnswers, pace, practiceEntries, onShowCards, onPracticeCards, onStudyCards, studySeconds,
+    planSummary, planSettings, onChangePlanSettings, onStartPlan, routeSteps, onRouteStep, onStartFlow, onStartChoice, reviewRecords, totalAnswers, pace, practiceEntries, onShowCards, onPracticeCards, onStudyCards, onSmartReview, studySeconds,
     theme, toggleTheme, section, onShowHelp, onLogout
 }) => {
     const [showAdd, setShowAdd] = useState(false);
@@ -234,6 +238,14 @@ const DashboardView: React.FC<DashboardProps> = ({
     const dueInScope = useMemo(() => activeCards(filteredCards).filter(c => c.interval > 0 && c.nextReviewDate <= Date.now()).sort((a, b) => a.nextReviewDate - b.nextReviewDate), [filteredCards]);
     /** «Учить эти слова»: reviews that are due first, then the new words (intro → quiz → schedule) */
     const studyQueue = useMemo(() => [...dueInScope, ...newInScope], [dueInScope, newInScope]);
+    // «Умное повторение»: what the next portion would hold, by kind
+    const smart = useMemo(() => {
+        const q = buildSmartQueue(activeCards(filteredCards), { misses, ranks, newOrder: planSettings.newOrder, newLimit: planSummary.newLeft });
+        const now = Date.now();
+        const fresh = q.filter(isNewCard).length;
+        const due = q.filter(c => !isNewCard(c) && isDue(c, now)).length;
+        return { size: q.length, due, soon: q.length - fresh - due, fresh };
+    }, [filteredCards, misses, ranks, planSettings.newOrder, planSummary.newLeft]);
 
     // Folder Handlers
     const handleCreateFolder = async () => {
@@ -496,10 +508,23 @@ const DashboardView: React.FC<DashboardProps> = ({
                                 </div>
                             </div>
 
+                            {onSmartReview && practiceableCount > 0 && (
+                                <div className="px-5 pt-4">
+                                    <button onClick={() => onSmartReview(activeCards(filteredCards))} disabled={smart.size === 0}
+                                        className="flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-base font-bold text-white shadow-sm hover:bg-violet-700 disabled:opacity-50">
+                                        🧠 {tr('Умное повторение', 'Smart review')}{smart.size > 0 ? ` · ${smart.size}` : ''}
+                                    </button>
+                                    <p className="mt-1.5 text-center text-xs text-slate-500 dark:text-slate-400">
+                                        {smart.size === 0
+                                            ? tr('Всё в этом списке помнится прочно — повторять пока рано', 'Everything here is solid — too early to review')
+                                            : [smart.due > 0 && tr(`пора повторить ${smart.due}`, `${smart.due} due`), smart.soon > 0 && tr(`скоро забудутся ${smart.soon}`, `${smart.soon} fading`), smart.fresh > 0 && tr(`новых ${smart.fresh}`, `${smart.fresh} new`)].filter(Boolean).join(' · ') + tr(' — приложение само выбирает, что важнее', ' — the app picks what matters most')}
+                                    </p>
+                                </div>
+                            )}
                             {(studyQueue.length > 0 || practiceableCount > 0) && (
                                 <div className="px-5 pt-4">
                                     <button onClick={() => (studyQueue.length > 0 ? onStudyCards(studyQueue) : onPracticeCards(activeCards(filteredCards)))}
-                                        className="flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-base font-bold text-white shadow-sm hover:bg-emerald-700">
+                                        className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 font-bold ${onSmartReview ? 'min-h-[2.75rem] border border-emerald-200 bg-emerald-50 text-sm text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300' : 'min-h-[3.25rem] bg-emerald-600 text-base text-white shadow-sm hover:bg-emerald-700'}`}>
                                         <span aria-hidden="true">▶</span> {tr('Учить эти слова ·', 'Study these words ·')} {studyQueue.length > 0 ? studyQueue.length : practiceableCount}
                                     </button>
                                     <p className="mt-1.5 text-center text-xs text-slate-500 dark:text-slate-400">

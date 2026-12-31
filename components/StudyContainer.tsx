@@ -27,6 +27,8 @@ interface StudyContainerProps {
     getMoreCards?: (excludeIds: Set<string>) => Flashcard[];
     /** Extra due cards beyond today's plan (offered when the plan is done). */
     getExtraCards?: (excludeIds: Set<string>) => Flashcard[];
+    /** Label of the «more» button on the finish screen (default: «Ещё N сверх плана») */
+    extraLabel?: string;
     /** Learner's level for gap-fill sentences */
     level?: CefrLevel;
     /** Free practice: nothing is saved (schedule, plan, log, XP stay untouched) */
@@ -73,7 +75,7 @@ const pluralCards = (n: number) => {
 };
 
 const StudyContainer: React.FC<StudyContainerProps> = ({
-    cards, onComplete, nextLabel, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = [], onSetPaused, missCounts
+    cards, onComplete, nextLabel, onUpdateCard, onProgress, onReviewed, getMoreCards, getExtraCards, extraLabel, level = 'A1' as CefrLevel, practice = false, userId, showCardFirst = false, distractorPool = [], onSetPaused, missCounts
 }) => {
     const toItem = (card: Flashcard): QueueItem => ({
         card, attempt: 0,
@@ -364,7 +366,7 @@ const StudyContainer: React.FC<StudyContainerProps> = ({
                 <div className="flex w-full max-w-xs flex-col gap-2">
                     {extraAvailable > 0 && (
                         <button onClick={startExtra} className="rounded-xl bg-emerald-50 px-6 py-3 font-bold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300">
-                            {tr('Ещё', 'Another')} {Math.min(extraAvailable, PORTION_SIZE)} {tr('сверх плана', 'beyond the plan')}</button>
+                            {extraLabel ? `${extraLabel} · ${Math.min(extraAvailable, PORTION_SIZE)}` : <>{tr('Ещё', 'Another')} {Math.min(extraAvailable, PORTION_SIZE)} {tr('сверх плана', 'beyond the plan')}</>}</button>
                     )}
                     <button
                         onClick={onComplete}
