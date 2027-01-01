@@ -10,6 +10,7 @@ import { generateGradedStory, judgeSpokenAnswer } from '../services/stories';
 import { playAndWait, stopAudio } from '../services/audio';
 import { describeAiError } from '../services/client';
 import { useSpeechRecording } from '../hooks/useSpeechRecording';
+import SpokenConfirm from './SpokenConfirm';
 import { notifyError, notifySuccess } from '../lib/notifications';
 import { sounds } from '../lib/sounds';
 import VoiceMeter from './VoiceMeter';
@@ -127,16 +128,26 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
     const stopPlaying = () => { stopRef.current = true; stopAudio(); setPlaying(null); };
 
     // ---------- Speaking task ----------
+    // What was heard is shown for confirmation first (recognition can mishear), then judged
+    const [pendingHeard, setPendingHeard] = useState<string | null>(null);
     useEffect(() => {
-        if (!speech.result || !story) return;
-        const heard = speech.result.heard;
+        if (speech.result?.heard) setPendingHeard(speech.result.heard);
+    }, [speech.result]);
+    const judgeAnswer = (heard: string) => {
+        if (!story) return;
+        setPendingHeard(null);
         setJudging(true);
         judgeSpokenAnswer(story.speak.qPt, story.sentences.map(s => s.pt).join(' '), heard)
             .then(r => { setJudgement({ heard, ...r }); r.ok ? sounds.success() : sounds.almost(); markStoryReadToday(userId); })
             .catch(e => notifyError(describeAiError(e, tr('Не удалось проверить ответ.', 'Couldn\'t check the answer.'))))
             .finally(() => setJudging(false));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [speech.result]);
+    };
+    const retrySpoken = async () => {
+        if (!story) return;
+        setPendingHeard(null);
+        speech.reset();
+        await speech.startRecording({ autoStopText: story.speak.sample });
+    };
 
     const answerQuestion = (qi: number, oi: number) => {
         if (!story || answers[qi] !== null) return;
@@ -308,7 +319,10 @@ const GradedStoryView: React.FC<Props> = ({ request, saved, cards, markedKnown, 
                         <div className="border-t border-slate-100 pt-3 dark:border-slate-700">
                             <p className="font-medium text-slate-800 dark:text-slate-100">🎤 {story.speak.qPt}</p>
                             <p className="mb-2 text-xs text-slate-400">{story.speak.qRu} {tr('— ответьте вслух одной фразой', '— answer aloud in one sentence')}</p>
-                            {!judgement && (
+                            {!judgement && pendingHeard && (
+                                <SpokenConfirm heard={pendingHeard} onConfirm={judgeAnswer} onRetry={() => void retrySpoken()} />
+                            )}
+                            {!judgement && !pendingHeard && (
                                 <div className="flex flex-col items-center gap-2">
                                     <button
                                         onClick={async () => { if (speech.isRecording) await speech.stopAndEvaluate(story.speak.sample); else await speech.startRecording({ autoStopText: story.speak.sample }); }}
