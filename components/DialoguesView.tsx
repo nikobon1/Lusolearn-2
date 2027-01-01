@@ -5,6 +5,7 @@ import { dialogueTurn } from '../services/dialogue';
 import { playAndWait, stopAudio } from '../services/audio';
 import { describeAiError } from '../services/client';
 import { useSpeechRecording } from '../hooks/useSpeechRecording';
+import SpokenConfirm from './SpokenConfirm';
 import { notifyError } from '../lib/notifications';
 import { sounds } from '../lib/sounds';
 import VoiceMeter from './VoiceMeter';
@@ -93,11 +94,17 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
         }
     };
 
-    // Voice answer → send what was heard
+    // Voice answer → shown for confirmation first (recognition can mishear), then sent
+    const [pending, setPending] = useState<string | null>(null);
     useEffect(() => {
-        if (speech.result?.heard) send(speech.result.heard);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        if (speech.result?.heard) setPending(speech.result.heard);
     }, [speech.result]);
+    const retrySpoken = async () => {
+        setPending(null);
+        stopAudio();
+        speech.reset();
+        await speech.startRecording({ autoStopText: hint?.pt || ' ' });
+    };
 
     const toggleMic = async () => {
         stopAudio();
@@ -231,6 +238,9 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                         ))}
                         {(speech.isRecording || speech.isProcessing) && <VoiceMeter level={speech.level} voiceDetected={speech.voiceDetected} processing={speech.isProcessing} autoStop />}
                         {speech.error && <p className="text-sm text-rose-600">{speech.error}</p>}
+                        {pending ? (
+                            <SpokenConfirm heard={pending} confirmLabel={tr('Отправить', 'Send')} onConfirm={t => { setPending(null); void send(t); }} onRetry={() => void retrySpoken()} />
+                        ) : (
                         <div className="flex gap-2">
                             <input
                                 value={text}
@@ -250,6 +260,7 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                                 </button>
                             )}
                         </div>
+                        )}
                     </div>
                 </div>
             )}

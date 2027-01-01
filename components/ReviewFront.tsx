@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Flashcard } from '../types';
 import { AnswerVerdict, Exercise, checkCardAnswer, clozeHint } from '../domain/reviewExercise';
 import { useSpeechRecording } from '../hooks/useSpeechRecording';
+import SpokenConfirm from './SpokenConfirm';
 import { BrainIcon, LoaderIcon, MicIcon, VolumeIcon } from './Icons';
 import VoiceMeter from './VoiceMeter';
 import { sounds } from '../lib/sounds';
@@ -101,25 +102,45 @@ const AnswerBox: React.FC<{
         return () => vv.removeEventListener('resize', onResize);
     }, []);
 
+    // Spoken answer: first shown for confirmation — recognition can mishear a right answer
+    const [pending, setPending] = useState<{ heard: string; score: number } | null>(null);
     useEffect(() => {
-        if (!speech.result) return;
-        const score = speech.result.score;
-        // Cloze: the learner may say just the word or the whole sentence — the word must be in it
-        const said = ` ${plain(speech.result.heard)} `;
-        const containsAnswer = (plain(expected).length > 0 && said.includes(` ${plain(expected)} `))
-            || (expected.includes('…') && checkCardAnswer(speech.result.heard, expected).verdict === 'correct');
-        const verdict: AnswerVerdict = containsAnswer || score >= 85 ? 'correct' : score >= 60 ? 'almost' : 'wrong';
-        if (verdict === 'wrong' && trySynonym(speech.result.heard)) return;
-        if (verdict === 'correct') sounds.success(); else if (verdict === 'almost') sounds.almost(); else sounds.error();
-        onReveal({ verdict, given: speech.result.heard, expected, spoken: true, ...extra() });
+        if (speech.result) setPending({ heard: speech.result.heard, score: speech.result.score });
     }, [speech.result]);
 
-    const submit = () => {
-        if (!value.trim()) return;
-        const { verdict, accentOnly, partial } = checkCardAnswer(value, expected);
-        if (verdict === 'wrong' && trySynonym(value)) return;
-        onReveal({ verdict, accentOnly, partial, given: value.trim(), expected, ...extra() });
+    const checkSpoken = (heard: string, score: number) => {
+        // Cloze: the learner may say just the word or the whole sentence — the word must be in it
+        const said = ` ${plain(heard)} `;
+        const containsAnswer = (plain(expected).length > 0 && said.includes(` ${plain(expected)} `))
+            || (expected.includes('…') && checkCardAnswer(heard, expected).verdict === 'correct');
+        const verdict: AnswerVerdict = containsAnswer || score >= 85 ? 'correct' : score >= 60 ? 'almost' : 'wrong';
+        if (verdict === 'wrong' && trySynonym(heard)) return;
+        if (verdict === 'correct') sounds.success(); else if (verdict === 'almost') sounds.almost(); else sounds.error();
+        onReveal({ verdict, given: heard, expected, spoken: true, ...extra() });
     };
+
+    /** Confirmed as heard → checked as speech (with the pronunciation score); fixed by hand → as a typed answer */
+    const confirmSpoken = (text: string) => {
+        if (!pending) return;
+        const p = pending;
+        setPending(null);
+        if (text === p.heard.trim()) checkSpoken(p.heard, p.score);
+        else submitText(text);
+    };
+
+    const retrySpoken = async () => {
+        setPending(null);
+        speech.reset();
+        await speech.startRecording({ autoStopText: expected });
+    };
+
+    const submitText = (text: string) => {
+        if (!text.trim()) return;
+        const { verdict, accentOnly, partial } = checkCardAnswer(text, expected);
+        if (verdict === 'wrong' && trySynonym(text)) return;
+        onReveal({ verdict, accentOnly, partial, given: text.trim(), expected, ...extra() });
+    };
+    const submit = () => submitText(value);
 
     const toggleVoice = async () => {
         if (speech.isRecording) await speech.stopAndEvaluate(expected);
@@ -136,6 +157,9 @@ const AnswerBox: React.FC<{
                         : <button onClick={() => { setHinted(true); inputRef.current?.focus({ preventScroll: true }); }} className="mt-1 font-bold text-sky-700 underline underline-offset-2 dark:text-sky-300">{tr('💡 Подсказка: первая буква', '💡 Hint: first letter')}</button>}
                 </div>
             )}
+            {pending ? (
+                <SpokenConfirm heard={pending.heard} onConfirm={confirmSpoken} onRetry={() => void retrySpoken()} />
+            ) : (<>
             <div className="flex gap-2">
                 <input
                     ref={inputRef}
@@ -174,6 +198,7 @@ const AnswerBox: React.FC<{
                 <button onClick={submit} disabled={!value.trim()} className="rounded-2xl bg-emerald-600 py-3 font-bold text-white hover:bg-emerald-700 disabled:opacity-40">
                     {tr('Проверить', 'Check')}</button>
             </div>
+            </>)}
         </div>
     );
 };

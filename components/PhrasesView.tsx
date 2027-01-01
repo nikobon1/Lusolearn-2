@@ -14,6 +14,7 @@ import { CheckCircleIcon, LoaderIcon, MicIcon, PlusIcon, SparklesIcon, VolumeIco
 import PronunciationModal from './PronunciationModal';
 import VoiceMeter from './VoiceMeter';
 import { useSpeechRecording } from '../hooks/useSpeechRecording';
+import SpokenConfirm from './SpokenConfirm';
 import type { PracticeLog } from '../hooks/usePracticeLog';
 import { useCustomPhrases } from '../hooks/useCustomPhrases';
 import type { CefrLevel } from '../domain/reviewExercise';
@@ -361,12 +362,28 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
         if (speech.isRecording) await speech.stopAndEvaluate(current.example.pt);
         else await speech.startRecording({ autoStopText: current.example.pt });
     };
+    // Spoken answer: shown for confirmation first — recognition can mishear a right answer
+    const [pending, setPending] = useState<{ heard: string; score: number } | null>(null);
     useEffect(() => {
         if (!speech.result || !current || checked) return;
-        setValue(speech.result.heard);
-        check(false, { heard: speech.result.heard, score: speech.result.score });
+        setPending({ heard: speech.result.heard, score: speech.result.score });
     }, [speech.result]);
-    useEffect(() => { speech.reset(); }, [index]);
+    useEffect(() => { speech.reset(); setPending(null); }, [index]);
+    /** Confirmed as heard → checked as speech (pronunciation score counts); fixed by hand → as typed */
+    const confirmSpoken = (text: string) => {
+        if (!pending) return;
+        const p = pending;
+        setPending(null);
+        setValue(text);
+        if (text === p.heard.trim()) check(false, { heard: p.heard, score: p.score });
+        else check(false, { heard: text, score: 0 });
+    };
+    const retrySpoken = async () => {
+        if (!current) return;
+        setPending(null);
+        speech.reset();
+        await speech.startRecording({ autoStopText: current.example.pt });
+    };
 
     const acceptMine = () => {
         if (!current || !checked || checked.verdict !== 'wrong') return;
@@ -464,7 +481,9 @@ const PhrasesView: React.FC<Props> = ({ cards, userId, onCardsCreated, ensureFol
                             <span className="mt-0.5 block text-xs text-slate-400">{tr('Напишите или скажите 🎤 всю фразу или только то, что стоит вместо «…»', 'Type or say 🎤 the whole phrase or just what goes in place of “…”')}</span>
                         </p>
 
-                        {!checked ? (
+                        {!checked && pending ? (
+                            <SpokenConfirm heard={pending.heard} onConfirm={confirmSpoken} onRetry={() => void retrySpoken()} />
+                        ) : !checked ? (
                             <div className="space-y-2">
                                 <div className="flex gap-2">
                                     <input ref={inputRef} value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') check(); }}
