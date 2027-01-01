@@ -6,7 +6,7 @@ import { playAndWait, stopAudio } from '../services/audio';
 import { describeAiError } from '../services/client';
 import { useSpeechRecording } from '../hooks/useSpeechRecording';
 import SpokenConfirm from './SpokenConfirm';
-import { notifyError } from '../lib/notifications';
+import { notifyError, notifySuccess } from '../lib/notifications';
 import { sounds } from '../lib/sounds';
 import VoiceMeter from './VoiceMeter';
 import { CheckCircleIcon, LoaderIcon, MicIcon, VolumeIcon, XIcon } from './Icons';
@@ -34,6 +34,20 @@ const Say: React.FC<{ text: string }> = ({ text }) => {
  * Role-play dialogues: the AI plays a café owner, pharmacist, clerk…; you reach the scene's goals
  * by speaking (or typing). Each line gets a gentle correction.
  */
+type AddState = 'idle' | 'adding' | 'added';
+
+/** «+ в карточки» in the final list */
+const AddButton: React.FC<{ state: AddState; onClick: () => void }> = ({ state, onClick }) =>
+    state === 'added' ? <span className="whitespace-nowrap text-xs font-bold text-emerald-600">{tr('✓ в карточках', '✓ in cards')}</span>
+        : <button onClick={onClick} disabled={state === 'adding'} className="flex items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white disabled:opacity-70">
+            {state === 'adding' ? <><LoaderIcon className="h-3 w-3 animate-spin" /> {tr('добавляю…', 'adding…')}</> : tr('+ в карточки', '+ to cards')}</button>;
+
+/** Small «+ в карточки» under a line in the chat */
+const AddLink: React.FC<{ state: AddState; onClick: () => void }> = ({ state, onClick }) =>
+    state === 'added' ? <span className="px-2 text-xs font-bold text-emerald-600">{tr('✓ в карточках', '✓ in cards')}</span>
+        : <button onClick={onClick} disabled={state === 'adding'} className="flex items-center gap-1 px-2 text-xs font-bold text-emerald-600 hover:underline disabled:opacity-70 dark:text-emerald-400">
+            {state === 'adding' ? <><LoaderIcon className="h-3 w-3 animate-spin" /> {tr('добавляю…', 'adding…')}</> : tr('+ в карточки', '+ to cards')}</button>;
+
 const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
     const [scenario, setScenario] = useState<Scenario | null>(null);
     const [turns, setTurns] = useState<DialogueTurn[]>([]);
@@ -45,7 +59,9 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
     const [thinking, setThinking] = useState(false);
     const [text, setText] = useState('');
     const [autoVoice, setAutoVoice] = useState(true);
-    const [added, setAdded] = useState<Set<number>>(new Set());
+    // Phrases added to cards / being added now (keyed by the Portuguese text)
+    const [added, setAdded] = useState<Set<string>>(new Set());
+    const [adding, setAdding] = useState<Set<string>>(new Set());
     const speech = useSpeechRecording();
     const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -139,6 +155,26 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
 
     // ---------- Conversation ----------
     const corrections = turns.map((t, i) => ({ t, i })).filter(({ t }) => t.who === 'me' && t.check && !t.check.ok);
+    // Every line the learner said, in its correct form (corrected ones first) — any can go to the cards
+    const myPhrases = [...corrections, ...turns.map((t, i) => ({ t, i })).filter(({ t }) => t.who === 'me' && t.check?.ok)]
+        .map(({ t }) => ({ pt: t.check!.corrected || t.pt, ru: t.check!.correctedRu || '', fixed: !t.check!.ok }))
+        .filter((p, i, arr) => p.pt.trim() && arr.findIndex(q => q.pt === p.pt) === i);
+
+    /** Card creation takes a while (details, picture): the button shows it, and the result is announced */
+    const addPhrase = async (pt: string, ru: string) => {
+        const key = pt.trim();
+        if (!key || added.has(key) || adding.has(key)) return;
+        setAdding(prev => new Set(prev).add(key));
+        try {
+            await onAddPhrase(key, ru.trim());
+            setAdded(prev => new Set(prev).add(key));
+            notifySuccess(tr(`«${key}» — в карточках (папка «Из диалогов»)`, `“${key}” added to cards (folder “From dialogues”)`));
+        } catch (e) {
+            notifyError(describeAiError(e, tr('Не удалось добавить фразу.', 'Couldn\'t add the phrase.')));
+        } finally {
+            setAdding(prev => { const n = new Set(prev); n.delete(key); return n; });
+        }
+    };
     return (
         <div className="flex h-full flex-col bg-slate-50 dark:bg-slate-900">
             {/* Header with goals */}
@@ -171,9 +207,12 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                                 <p className="flex items-start gap-1 font-serif text-lg text-slate-800 dark:text-slate-100">{t.pt} <Say text={t.pt} /></p>
                                 {showRu.has(i) && <p className="text-sm text-slate-500 dark:text-slate-400">{t.ru}</p>}
                             </div>
-                            {!showRu.has(i) && t.ru && (
-                                <button onClick={() => setShowRu(prev => new Set(prev).add(i))} className="mt-0.5 px-2 text-xs font-bold text-slate-400 hover:text-slate-600">{tr('перевод', 'translation')}</button>
-                            )}
+                            <div className="mt-0.5 flex items-center gap-1">
+                                {!showRu.has(i) && t.ru && (
+                                    <button onClick={() => setShowRu(prev => new Set(prev).add(i))} className="px-2 text-xs font-bold text-slate-400 hover:text-slate-600">{tr('перевод', 'translation')}</button>
+                                )}
+                                <AddLink state={added.has(t.pt.trim()) ? 'added' : adding.has(t.pt.trim()) ? 'adding' : 'idle'} onClick={() => void addPhrase(t.pt, t.ru || '')} />
+                            </div>
                         </div>
                     ) : (
                         <div key={i} className="ml-auto flex max-w-[85%] flex-col items-end">
@@ -181,11 +220,15 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                                 <p className="font-serif text-lg">{t.pt}</p>
                             </div>
                             {t.check && (t.check.ok ? (
-                                <p className="mt-0.5 px-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">{tr('✓ хорошо', '✓ good')}</p>
+                                <div className="mt-0.5 flex items-center gap-1">
+                                    <p className="px-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">{tr('✓ хорошо', '✓ good')}</p>
+                                    <AddLink state={added.has((t.check.corrected || t.pt).trim()) ? 'added' : adding.has((t.check.corrected || t.pt).trim()) ? 'adding' : 'idle'} onClick={() => void addPhrase(t.check!.corrected || t.pt, t.check!.correctedRu || '')} />
+                                </div>
                             ) : (
                                 <div className="mt-1 rounded-xl bg-amber-50 px-3 py-1.5 text-sm dark:bg-amber-900/20">
                                     <p className="flex items-center gap-1 font-serif text-slate-800 dark:text-slate-100">{tr('Лучше:', 'Better:')} <b>{t.check.corrected}</b> <Say text={t.check.corrected} /></p>
                                     {t.check.note && <p className="text-xs text-amber-800 dark:text-amber-300">{t.check.note}</p>}
+                                    <AddLink state={added.has(t.check.corrected.trim()) ? 'added' : adding.has(t.check.corrected.trim()) ? 'adding' : 'idle'} onClick={() => void addPhrase(t.check!.corrected, t.check!.correctedRu || '')} />
                                 </div>
                             ))}
                         </div>
@@ -197,24 +240,23 @@ const DialoguesView: React.FC<Props> = ({ level, onAddPhrase }) => {
                     {finished && (
                         <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-900/20">
                             <p className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-200"><CheckCircleIcon className="h-5 w-5" /> {tr('Сцена пройдена:', 'Scene complete:')} {goalsDone.length} {tr('из', 'of')} {scenario.goals.length} {tr('целей', 'goals')}</p>
-                            {corrections.length > 0 ? (
+                            {corrections.length === 0 && <p className="text-sm text-slate-600 dark:text-slate-300">{tr('Ни одной ошибки — отлично! 🎉', 'Not a single mistake — great! 🎉')}</p>}
+                            {myPhrases.length > 0 && (
                                 <div>
-                                    <p className="mb-1 text-sm text-slate-600 dark:text-slate-300">{tr('Фразы, которые стоит запомнить:', 'Phrases worth remembering:')}</p>
+                                    <p className="mb-1 text-sm text-slate-600 dark:text-slate-300">{tr('Ваши фразы — добавьте в карточки те, что хотите запомнить:', 'Your phrases — add the ones you want to remember to your cards:')}</p>
                                     <ul className="space-y-1">
-                                        {corrections.map(({ t, i }) => (
-                                            <li key={i} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm dark:bg-slate-800">
-                                                <span className="flex-1 font-serif text-slate-800 dark:text-slate-100">{t.check!.corrected}</span>
-                                                {added.has(i) ? <span className="text-xs font-bold text-emerald-600">{tr('✓ в карточках', '✓ in cards')}</span> : (
-                                                    <button onClick={async () => {
-                                                        try { await onAddPhrase(t.check!.corrected, t.check!.correctedRu || ''); setAdded(prev => new Set(prev).add(i)); }
-                                                        catch (e) { notifyError(describeAiError(e, tr('Не удалось добавить фразу.', 'Couldn\'t add the phrase.'))); }
-                                                    }} className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white">{tr('+ в карточки', '+ to cards')}</button>
-                                                )}
+                                        {myPhrases.map(p => (
+                                            <li key={p.pt} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm dark:bg-slate-800">
+                                                <span className="flex-1 font-serif text-slate-800 dark:text-slate-100">
+                                                    {p.pt}
+                                                    {p.fixed && <span className="ml-1 rounded bg-amber-100 px-1 font-sans text-[10px] font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">{tr('исправлено', 'corrected')}</span>}
+                                                </span>
+                                                <AddButton state={added.has(p.pt) ? 'added' : adding.has(p.pt) ? 'adding' : 'idle'} onClick={() => void addPhrase(p.pt, p.ru)} />
                                             </li>
                                         ))}
                                     </ul>
                                 </div>
-                            ) : <p className="text-sm text-slate-600 dark:text-slate-300">{tr('Ни одной ошибки — отлично! 🎉', 'Not a single mistake — great! 🎉')}</p>}
+                            )}
                             <div className="flex gap-2">
                                 <button onClick={() => start(scenario)} className="flex-1 rounded-xl bg-white py-2 text-sm font-bold text-slate-700 shadow-sm dark:bg-slate-800 dark:text-slate-200">{tr('Ещё раз', 'Again')}</button>
                                 <button onClick={() => setScenario(null)} className="flex-1 rounded-xl bg-violet-600 py-2 text-sm font-bold text-white">{tr('Другая сцена', 'Another scene')}</button>
